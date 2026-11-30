@@ -63,12 +63,27 @@ function ProjectCardBlock({ project }) {
     );
 }
 
+/**
+ * A prévia pode estar reduzida via `transform: scale()` (zoom "Ajustar" no celular/telas menores).
+ * getBoundingClientRect() devolve medidas já escalonadas, enquanto a régua A4 usa offsetHeight
+ * (sem escala). Este fator converte tudo de volta para a escala real da folha A4.
+ */
+function getLayoutScale(container) {
+    const visualWidth = container.getBoundingClientRect().width;
+    const layoutWidth = container.offsetWidth;
+    if (!visualWidth || !layoutWidth) return 1;
+    const scale = visualWidth / layoutWidth;
+    return Number.isFinite(scale) && scale > 0 ? scale : 1;
+}
+
 function measureBlockMetrics(container) {
+    const scale = getLayoutScale(container);
     return Array.from(container.children).map((el) => {
         const style = window.getComputedStyle(el);
         const marginTop = parseFloat(style.marginTop || '0');
         const marginBottom = parseFloat(style.marginBottom || '0');
-        const height = el.getBoundingClientRect().height || el.offsetHeight;
+        const visualHeight = el.getBoundingClientRect().height;
+        const height = visualHeight ? visualHeight / scale : el.offsetHeight;
         return { marginTop, marginBottom, height };
     });
 }
