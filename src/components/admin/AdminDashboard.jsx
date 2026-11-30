@@ -46,6 +46,8 @@ export default function AdminDashboard({
     const [mediaMigration, setMediaMigration] = useState(null);
     const [toast, setToast] = useState(null);
     const toastTimerRef = useRef(null);
+    const mainScrollRef = useRef(null);
+    const mobileNavRef = useRef(null);
 
     const pendingLocalImagesCount = useMemo(
         () =>
@@ -67,6 +69,12 @@ export default function AdminDashboard({
             if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
         };
     }, []);
+
+    useEffect(() => {
+        mainScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+        const activeTabEl = mobileNavRef.current?.querySelector('.studio-mobile-tab.active');
+        activeTabEl?.scrollIntoView?.({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }, [activeTab]);
 
     const handleSave = async (updaterOrData, customMessage) => {
         const result = await saveContent(updaterOrData);
@@ -391,12 +399,47 @@ export default function AdminDashboard({
 
                 <div className="studio-content-column">
                     <header className="studio-topbar">
-                        <div className="studio-breadcrumb">
-                            <span className="studio-breadcrumb-root">Studio</span>
-                            <span className="studio-breadcrumb-sep">/</span>
-                            <span className="studio-breadcrumb-current">
-                                {activeNavMeta.label}
-                            </span>
+                        <div className="studio-topbar-head">
+                            <div className="studio-breadcrumb">
+                                <span className="studio-breadcrumb-root">Studio</span>
+                                <span className="studio-breadcrumb-sep">/</span>
+                                <span className="studio-breadcrumb-current">
+                                    {activeNavMeta.label}
+                                </span>
+                                <span
+                                    className={`studio-mobile-status-dot ${
+                                        remoteStatus.saving
+                                            ? 'is-saving'
+                                            : remoteStatus.existsInCloud
+                                              ? 'is-online'
+                                              : 'is-pending'
+                                    }`}
+                                    title={
+                                        remoteStatus.saving
+                                            ? 'Salvando...'
+                                            : remoteStatus.existsInCloud
+                                              ? 'Firestore online'
+                                              : 'Local'
+                                    }
+                                    aria-label={
+                                        remoteStatus.saving
+                                            ? 'Salvando no Firestore'
+                                            : remoteStatus.existsInCloud
+                                              ? 'Firestore online'
+                                              : 'Modo local'
+                                    }
+                                />
+                            </div>
+
+                            <button
+                                type="button"
+                                className="studio-icon-btn is-danger studio-mobile-logout"
+                                onClick={onLogout}
+                                title="Sair da conta"
+                                aria-label="Sair da conta"
+                            >
+                                <LogoutIcon size={16} />
+                            </button>
                         </div>
 
                         <div className="studio-topbar-right">
@@ -440,26 +483,20 @@ export default function AdminDashboard({
 
                             <button
                                 type="button"
-                                className="studio-btn-ghost"
+                                className="studio-btn-ghost studio-topbar-site-btn"
                                 onClick={onBackToPortfolio}
                             >
                                 <span>Ver site</span>
                                 <ExternalLinkIcon size={13} />
                             </button>
-
-                            <button
-                                type="button"
-                                className="studio-icon-btn is-danger studio-mobile-logout"
-                                onClick={onLogout}
-                                title="Sair da conta"
-                                aria-label="Sair da conta"
-                            >
-                                <LogoutIcon size={15} />
-                            </button>
                         </div>
                     </header>
 
-                    <nav className="studio-mobile-nav" aria-label="Seções do painel">
+                    <nav
+                        ref={mobileNavRef}
+                        className="studio-mobile-nav"
+                        aria-label="Seções do painel"
+                    >
                         {allNavItems.map((item) => (
                             <button
                                 key={item.id}
@@ -473,7 +510,7 @@ export default function AdminDashboard({
                         ))}
                     </nav>
 
-                    <main className="studio-main">
+                    <main ref={mainScrollRef} className="studio-main">
                         {!remoteStatus.loading && !remoteStatus.existsInCloud && (
                             <div className="studio-seed-bar">
                                 <div>

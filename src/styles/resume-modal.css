@@ -13,27 +13,6 @@
   animation: fadeInModal 0.18s ease-out;
 }
 
-.resume-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 2000;
-  background: rgba(14, 14, 18, 0.88);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem;
-  animation: fadeInModal 0.2s ease-out;
-}
-
-.resume-modal-overlay.is-viewer-mode {
-  padding: 0;
-  background: #0e0e12;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
 @keyframes fadeInModal {
   from {
     opacity: 0;
@@ -890,6 +869,8 @@
   overflow: hidden;
   visibility: hidden;
   pointer-events: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 .resume-a4-ruler {
@@ -943,6 +924,8 @@
   box-shadow: 0 20px 56px rgba(0, 0, 0, 0.5);
   font-family: var(--fonte-secundaria), 'Segoe UI', Arial, sans-serif;
   line-height: 1.44;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   display: flex;
   flex-direction: column;
   overflow: visible;
@@ -1715,14 +1698,6 @@
    ADAPTAÇÃO APENAS DA MOLDURA DO PAINEL (A FOLHA A4 PERMANECE SEMPRE FIXA)
    ========================================================================== */
 @media (max-width: 1180px) {
-  .resume-modal-overlay {
-    padding: 1rem;
-  }
-
-  .resume-modal-overlay.is-viewer-mode {
-    padding: 0;
-  }
-
   .resume-modal-shell {
     grid-template-columns: 312px minmax(0, 1fr);
   }
@@ -1921,10 +1896,6 @@
 }
 
 @media (max-width: 768px) {
-  .resume-modal-overlay:not(.is-viewer-mode) {
-    padding: 0.4rem;
-  }
-
   .resume-modal-toolbar-info {
     padding: 0.75rem 0.45rem 0.75rem 0.9rem;
   }
@@ -2062,8 +2033,7 @@
     display: none !important;
   }
 
-  .resume-page-wrapper,
-  .resume-modal-overlay {
+  .resume-page-wrapper {
     position: static !important;
     inset: auto !important;
     display: block !important;

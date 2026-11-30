@@ -848,29 +848,6 @@ export function GripVerticalIcon({ className = '', size = 15 }) {
     );
 }
 
-export function LayersIcon({ className = '', size = 16 }) {
-    return (
-        <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width={size}
-            height={size}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={className}
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            focusable="false"
-        >
-            <polygon points="12 2 2 7 12 12 22 7 12 2" />
-            <polyline points="2 17 12 22 22 17" />
-            <polyline points="2 12 12 17 22 12" />
-        </svg>
-    );
-}
-
 export function PrinterIcon({ className = '', size = 15 }) {
     return (
         <svg

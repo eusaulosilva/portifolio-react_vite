@@ -113,6 +113,8 @@ async function generateResumePdf(rootElement, fileName = 'Curriculo.pdf', author
             clone.style.minHeight = '297mm';
             clone.style.height = 'auto';
             clone.style.overflow = 'visible';
+            clone.style.webkitTextSizeAdjust = '100%';
+            clone.style.textSizeAdjust = '100%';
 
             stage.innerHTML = '';
             stage.appendChild(clone);
@@ -127,7 +129,7 @@ async function generateResumePdf(rootElement, fileName = 'Curriculo.pdf', author
                 logging: false,
                 width: clone.scrollWidth,
                 height: clone.scrollHeight,
-                windowWidth: clone.scrollWidth,
+                windowWidth: Math.max(1280, clone.scrollWidth),
                 windowHeight: clone.scrollHeight,
             });
 
@@ -227,9 +229,46 @@ export async function printResumeElementAsPdf(
     fileName = 'Curriculo.pdf',
     authorName = ''
 ) {
-    const pdf = await generateResumePdf(rootElement, fileName, authorName);
+    const isMobileBrowser =
+        typeof navigator !== 'undefined' &&
+        /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+
+    // Em celulares (iOS/Android), imprimir PDF via iframe oculto costuma falhar ou abrir em branco.
+    // Abrimos uma aba no clique do usuário e redirecionamos para o PDF gerado (com fallback para download).
+    const mobileTab = isMobileBrowser ? window.open('', '_blank') : null;
+    if (mobileTab) {
+        try {
+            mobileTab.document.title = 'Preparando currículo PDF...';
+            mobileTab.document.body.innerHTML =
+                '<p style="font-family:system-ui,sans-serif;padding:24px;color:#334155;">Preparando seu currículo em PDF...</p>';
+        } catch {
+            // Ignora se o navegador restringir escrita na aba temporária
+        }
+    }
+
+    let pdf;
+    try {
+        pdf = await generateResumePdf(rootElement, fileName, authorName);
+    } catch (err) {
+        if (mobileTab && !mobileTab.closed) {
+            mobileTab.close();
+        }
+        throw err;
+    }
+
     const blob = pdf.output('blob');
     const blobUrl = URL.createObjectURL(blob);
+
+    if (isMobileBrowser) {
+        if (mobileTab && !mobileTab.closed) {
+            mobileTab.location.replace(blobUrl);
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 120000);
+            return;
+        }
+        URL.revokeObjectURL(blobUrl);
+        pdf.save(fileName);
+        return;
+    }
 
     return new Promise((resolve) => {
         const iframe = document.createElement('iframe');
