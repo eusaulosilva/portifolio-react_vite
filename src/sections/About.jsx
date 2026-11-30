@@ -1,6 +1,7 @@
+import { Fragment } from 'react';
 import { Reveal } from '../components/ui';
 import { CodeIcon, DatabaseIcon, GraduationCapIcon } from '../components/ui/Icons';
-import { aboutHighlights } from '../data';
+import { usePortfolioData } from '../context/PortfolioDataContext';
 
 function HighlightIcon({ icon }) {
     switch (icon) {
@@ -15,7 +16,25 @@ function HighlightIcon({ icon }) {
     }
 }
 
+function renderFormattedParagraph(text) {
+    const parts = (text || '').split(/(\*\*[^*]+\*\*)/g);
+    return parts.map((part, idx) => {
+        if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+            return <strong key={idx}>{part.slice(2, -2)}</strong>;
+        }
+        return <Fragment key={idx}>{part}</Fragment>;
+    });
+}
+
 const About = () => {
+    const { content } = usePortfolioData();
+    const rawAbout = (content.profile.aboutText || '').trim();
+    const paragraphs = rawAbout
+        .split(/\n\s*\n+|\n+/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+    const aboutHighlights = content.aboutHighlights || [];
+
     return (
         <section id="sobre" className="container-fluid">
             <div className="sobre-section">
@@ -29,34 +48,16 @@ const About = () => {
                 <div className="about-layout">
                     <Reveal delay={80}>
                         <div className="sobre-conteudo">
-                            <p className="container-conteudo-texto container-conteudo-lead">
-                                Sou bacharel em Ciência da Computação pelo UDF, pós-graduando em{' '}
-                                <strong>Ciência de Dados e Big Data Analytics</strong> pela Cruzeiro do
-                                Sul Virtual e possuo um perfil híbrido que une o{' '}
-                                <strong>Desenvolvimento Full Stack</strong> à{' '}
-                                <strong>Análise de Dados</strong>.
-                            </p>
-                            <p className="container-conteudo-texto">
-                                Com experiência prática como Analista de Dados na{' '}
-                                <strong>BB Administradora de Consórcios S.A.</strong> e atuação em
-                                gestão e automação de processos no UDF, trabalho com indicadores
-                                financeiros e operacionais usando SQL, Python, Power BI, Streamlit e
-                                Excel/VBA.
-                            </p>
-                            <p className="container-conteudo-texto">
-                                No desenvolvimento de software, construo aplicações modernas e
-                                escaláveis com <strong>React, Vite e Node.js</strong>, bancos de dados{' '}
-                                <strong>PostgreSQL, SQLite e Firebase</strong> e apps mobile em{' '}
-                                <strong>Flutter</strong> — aplicados em projetos como o Job Finder, o
-                                Pobreokê e o ManScan.
-                            </p>
-                            <p className="container-conteudo-texto">
-                                Também valorizo comunidade e liderança técnica, tendo atuado como{' '}
-                                <strong>Líder de Comunidade e Caravana na Campus Party (2023–2025)</strong>,
-                                monitor acadêmico e representante de turma na UDF. Meu foco é entregar
-                                produtos que unam alta performance, design intuitivo e inteligência de
-                                dados.
-                            </p>
+                            {paragraphs.map((paragraph, index) => (
+                                <p
+                                    key={index}
+                                    className={`container-conteudo-texto${
+                                        index === 0 ? ' container-conteudo-lead' : ''
+                                    }`}
+                                >
+                                    {renderFormattedParagraph(paragraph)}
+                                </p>
+                            ))}
                         </div>
                     </Reveal>
 

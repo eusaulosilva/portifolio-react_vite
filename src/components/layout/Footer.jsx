@@ -1,30 +1,15 @@
-import { useRef } from 'react';
-import { navLinks, profileData, socialLinks } from '../../data';
+import { usePortfolioData } from '../../context/PortfolioDataContext';
+import { navLinks } from '../../data';
 import { scrollToSection } from '../../utils/scroll';
-import { SocialIcon } from '../ui/Icons';
+import { LockIcon, SocialIcon } from '../ui/Icons';
 
-const Footer = ({ onOpenBuilder }) => {
+const Footer = ({ isAdminAuthenticated = false, onOpenAdmin }) => {
+    const { content } = usePortfolioData();
+    const profileData = content.profile;
+    const socialLinks = content.socialLinks;
     const currentYear = new Date().getFullYear();
     const footerSocials = socialLinks.filter((item) => item.showInFooter);
     const footerNav = navLinks.filter((item) => item.id !== 'inicio');
-    const tapTrackerRef = useRef({ count: 0, lastAt: 0 });
-
-    // Acesso discreto ao /builder (3 toques/cliques rápidos no copyright, invisível para recrutadores)
-    const handleSecretTrigger = () => {
-        if (!onOpenBuilder) return;
-        const now = Date.now();
-        if (now - tapTrackerRef.current.lastAt > 900) {
-            tapTrackerRef.current = { count: 1, lastAt: now };
-            return;
-        }
-        const nextCount = tapTrackerRef.current.count + 1;
-        if (nextCount >= 3) {
-            tapTrackerRef.current = { count: 0, lastAt: 0 };
-            onOpenBuilder();
-        } else {
-            tapTrackerRef.current = { count: nextCount, lastAt: now };
-        }
-    };
 
     return (
         <footer className="footer-wrapper">
@@ -71,9 +56,27 @@ const Footer = ({ onOpenBuilder }) => {
             </div>
 
             <div className="footer-bottom">
-                <p onClick={handleSecretTrigger}>
+                <p>
                     &copy; {currentYear} {profileData.name}. Todos os direitos reservados.
                 </p>
+
+                <a
+                    href="/admin"
+                    className={`footer-admin-link ${isAdminAuthenticated ? 'is-authenticated' : ''}`}
+                    onClick={(e) => {
+                        if (!onOpenAdmin || e.metaKey || e.ctrlKey || e.shiftKey) return;
+                        e.preventDefault();
+                        onOpenAdmin();
+                    }}
+                    title={
+                        isAdminAuthenticated
+                            ? 'Abrir Painel Administrativo (sessão ativa)'
+                            : 'Área restrita do administrador (requer login)'
+                    }
+                >
+                    <LockIcon size={12} />
+                    <span>{isAdminAuthenticated ? 'Painel Admin' : 'Área Admin'}</span>
+                </a>
             </div>
         </footer>
     );

@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { navLinks, profileData } from '../../data';
+import { usePortfolioData } from '../../context/PortfolioDataContext';
+import { navLinks } from '../../data';
 import { useActiveSection } from '../../hooks/useActiveSection';
 import { scrollToSection } from '../../utils/scroll';
+import { LockIcon } from '../ui/Icons';
 
-const Navbar = () => {
+const Navbar = ({ isAdminAuthenticated = false, onOpenAdmin }) => {
+    const { content } = usePortfolioData();
+    const profileData = content.profile;
     const [isNavExpanded, setIsNavExpanded] = useState(false);
     const sectionIds = useMemo(() => navLinks.map((item) => item.id), []);
     const { activeSection, scrollProgress, isScrolled } = useActiveSection(sectionIds);
@@ -80,6 +84,24 @@ const Navbar = () => {
                                     </li>
                                 );
                             })}
+                            {isAdminAuthenticated && onOpenAdmin && (
+                                <li className="nav-item nav-item-admin">
+                                    <a
+                                        className="nav-admin-pill"
+                                        href="/admin"
+                                        onClick={(e) => {
+                                            if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                                            e.preventDefault();
+                                            closeMenu();
+                                            onOpenAdmin();
+                                        }}
+                                        title="Abrir Painel Administrativo"
+                                    >
+                                        <LockIcon size={12} />
+                                        <span>Painel Admin</span>
+                                    </a>
+                                </li>
+                            )}
                         </ul>
                     </div>
                 </div>

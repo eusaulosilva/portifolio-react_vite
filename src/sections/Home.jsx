@@ -1,8 +1,11 @@
 import { ChevronDownIcon, SocialIcon } from '../components/ui/Icons';
-import { profileData, socialLinks } from '../data';
+import { usePortfolioData } from '../context/PortfolioDataContext';
 import { scrollToSection } from '../utils/scroll';
 
 const Home = ({ onOpenResume }) => {
+    const { content } = usePortfolioData();
+    const profileData = content.profile;
+    const socialLinks = content.socialLinks;
     return (
         <section id="inicio" className="hero-section container-fluid" aria-label="Apresentação">
             <div className="hero-grid-pattern" aria-hidden="true" />

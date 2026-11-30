@@ -1,101 +1,159 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { BackToTop, Footer, Navbar } from './components/layout';
+import { usePortfolioData } from './context/PortfolioDataContext';
 import { About, Contact, Home, Projects, Resume, Skills } from './sections';
-import { profileData, socialLinks } from './data';
-import { getCvRouteInfo, getSectionFromPath, isCvPath, scrollToSection } from './utils/scroll';
+import { isAuthorizedAdmin, isFirebaseConfigured } from './services/firebase';
+import {
+    getCvRouteInfo,
+    getSectionFromPath,
+    isAdminPath,
+    isStandaloneRoute,
+    scrollToSection,
+} from './utils/scroll';
 
 const ResumeModal = lazy(() => import('./components/resume/ResumeModal'));
+const AdminAuthGate = lazy(() => import('./components/admin/AdminAuthGate'));
+const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard'));
 
-const personStructuredData = {
-    '@context': 'https://schema.org',
-    '@type': 'Person',
-    name: profileData.fullName,
-    alternateName: profileData.name,
-    url: profileData.siteUrl,
-    jobTitle: profileData.role,
-    email: `mailto:${profileData.email}`,
-    address: {
-        '@type': 'PostalAddress',
-        addressLocality: 'Brasília',
-        addressRegion: 'DF',
-        addressCountry: 'BR',
-    },
-    sameAs: socialLinks
-        .filter((item) => item.id === 'linkedin' || item.id === 'github')
-        .map((item) => item.href),
-    knowsAbout: [
-        'Desenvolvimento Full Stack',
-        'Análise de Dados',
-        'React',
-        'Vite',
-        'Node.js',
-        'APIs RESTful',
-        'Python',
-        'Streamlit',
-        'Power BI',
-        'Excel e VBA',
-        'Flutter',
-        'Firebase',
-        'PostgreSQL',
-        'SQLite',
-    ],
-};
+function resolveRouteView(pathname) {
+    if (isAdminPath(pathname)) {
+        return { type: 'admin', routeProfileId: null, versionSlug: null };
+    }
 
-function getInitialCvState() {
+    const cvRoute = getCvRouteInfo(pathname);
+    if (cvRoute) {
+        return {
+            type: cvRoute.mode === 'builder' ? 'cv-builder' : 'cv-viewer',
+            routeProfileId: cvRoute.profileId,
+            versionSlug: cvRoute.versionSlug,
+        };
+    }
+
+    return { type: 'portfolio', routeProfileId: null, versionSlug: null };
+}
+
+function getInitialRouteView() {
     if (typeof window === 'undefined') {
-        return { isOpen: false, mode: 'viewer', routeProfileId: null, versionSlug: null };
+        return { type: 'portfolio', routeProfileId: null, versionSlug: null };
     }
-    const route = getCvRouteInfo(window.location.pathname);
-    if (!route) {
-        return { isOpen: false, mode: 'viewer', routeProfileId: null, versionSlug: null };
-    }
-    return {
-        isOpen: true,
-        mode: route.mode,
-        routeProfileId: route.profileId,
-        versionSlug: route.versionSlug,
-    };
+    return resolveRouteView(window.location.pathname);
 }
 
 function App() {
-    const [cvState, setCvState] = useState(getInitialCvState);
-    const previousPathRef = useRef('/');
+    const { content } = usePortfolioData();
+    const profileData = content.profile;
+    const socialLinks = content.socialLinks;
+    const skillsData = content.skills;
 
-    // Painel privado (/cv/criar): acessível via URL, Ctrl+Shift+E ou 3 toques no rodapé / nome no topo do CV
-    const openPrivateBuilder = useCallback(() => {
-        if (!isCvPath(window.location.pathname)) {
-            previousPathRef.current = window.location.pathname || '/';
+    const [routeView, setRouteView] = useState(getInitialRouteView);
+    const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
+    const previousPortfolioPathRef = useRef('/');
+
+    useEffect(() => {
+        if (!isFirebaseConfigured) return undefined;
+        let active = true;
+        let unsubscribe = null;
+
+        import('./services/firebaseAuth')
+            .then(({ subscribeToAuth }) => {
+                if (!active) return;
+                unsubscribe = subscribeToAuth((user) => {
+                    if (active) {
+                        setIsAdminAuthenticated(Boolean(user && isAuthorizedAdmin(user)));
+                    }
+                });
+            })
+            .catch(() => {
+                if (active) setIsAdminAuthenticated(false);
+            });
+
+        return () => {
+            active = false;
+            unsubscribe?.();
+        };
+    }, []);
+
+    const isDedicatedPage = routeView.type !== 'portfolio';
+
+    useEffect(() => {
+        document.body.classList.toggle('is-standalone-page', isDedicatedPage);
+        return () => document.body.classList.remove('is-standalone-page');
+    }, [isDedicatedPage]);
+
+    const personStructuredData = useMemo(
+        () => ({
+            '@context': 'https://schema.org',
+            '@type': 'Person',
+            name: profileData.fullName,
+            alternateName: profileData.name,
+            url: profileData.siteUrl,
+            jobTitle: profileData.role,
+            email: `mailto:${profileData.email}`,
+            address: {
+                '@type': 'PostalAddress',
+                addressLocality: 'Brasília',
+                addressRegion: 'DF',
+                addressCountry: 'BR',
+            },
+            sameAs: socialLinks
+                .filter((item) => item.id === 'linkedin' || item.id === 'github')
+                .map((item) => item.href),
+            knowsAbout: skillsData.map((item) => item.name),
+        }),
+        [profileData, socialLinks, skillsData]
+    );
+
+    const navigateToAdmin = useCallback(() => {
+        if (!isStandaloneRoute(window.location.pathname)) {
+            previousPortfolioPathRef.current = window.location.pathname || '/';
         }
-        window.history.pushState({ modal: 'cv-criar' }, '', '/cv/criar');
-        setCvState((prev) => ({
-            isOpen: true,
-            mode: 'builder',
-            routeProfileId: prev.isOpen ? prev.routeProfileId : null,
-            versionSlug: prev.isOpen ? prev.versionSlug : null,
-        }));
+        if (window.location.pathname !== '/admin') {
+            window.history.pushState({ view: 'admin' }, '', '/admin');
+        }
+        setRouteView({ type: 'admin', routeProfileId: null, versionSlug: null });
+    }, []);
+
+    const navigateToBuilder = useCallback(() => {
+        if (!isStandaloneRoute(window.location.pathname)) {
+            previousPortfolioPathRef.current = window.location.pathname || '/';
+        }
+        if (window.location.pathname !== '/cv/criar') {
+            window.history.pushState({ view: 'cv-criar' }, '', '/cv/criar');
+        }
+        setRouteView({ type: 'cv-builder', routeProfileId: null, versionSlug: null });
+    }, []);
+
+    const navigateToPublicResume = useCallback(() => {
+        if (!isStandaloneRoute(window.location.pathname)) {
+            previousPortfolioPathRef.current = window.location.pathname || '/';
+        }
+        if (window.location.pathname !== '/cv') {
+            window.history.pushState({ view: 'cv' }, '', '/cv');
+        }
+        setRouteView({ type: 'cv-viewer', routeProfileId: 'geral', versionSlug: null });
+    }, []);
+
+    const navigateToPortfolio = useCallback(() => {
+        const targetPath = isStandaloneRoute(previousPortfolioPathRef.current)
+            ? '/'
+            : previousPortfolioPathRef.current;
+        if (window.location.pathname !== targetPath) {
+            window.history.pushState({ view: 'portfolio' }, '', targetPath);
+        }
+        setRouteView({ type: 'portfolio', routeProfileId: null, versionSlug: null });
     }, []);
 
     useEffect(() => {
         const syncFromLocation = (fromPopState = false) => {
-            const cvRoute = getCvRouteInfo(window.location.pathname);
-            if (cvRoute) {
-                setCvState({
-                    isOpen: true,
-                    mode: cvRoute.mode,
-                    routeProfileId: cvRoute.profileId,
-                    versionSlug: cvRoute.versionSlug,
-                });
+            const nextView = resolveRouteView(window.location.pathname);
+            if (nextView.type !== 'portfolio') {
+                setRouteView(nextView);
                 return;
             }
 
             if (fromPopState) {
-                setCvState({
-                    isOpen: false,
-                    mode: 'viewer',
-                    routeProfileId: null,
-                    versionSlug: null,
-                });
+                setRouteView(nextView);
             }
 
             if (window.location.hash) {
@@ -113,136 +171,177 @@ function App() {
             }
         };
 
-        if (!isCvPath(window.location.pathname)) {
+        if (!isStandaloneRoute(window.location.pathname)) {
             syncFromLocation(false);
         }
 
         const handlePopState = () => syncFromLocation(true);
-        const handleGlobalShortcut = (event) => {
-            if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'e') {
-                event.preventDefault();
-                openPrivateBuilder();
-            }
-        };
-
         window.addEventListener('popstate', handlePopState);
-        window.addEventListener('keydown', handleGlobalShortcut);
-        return () => {
-            window.removeEventListener('popstate', handlePopState);
-            window.removeEventListener('keydown', handleGlobalShortcut);
-        };
-    }, [openPrivateBuilder]);
-
-    // Botões públicos do portfólio abrem direto o currículo pronto (/cv), sem editor
-    const openPublicResume = () => {
-        if (!isCvPath(window.location.pathname)) {
-            previousPathRef.current = window.location.pathname || '/';
-            window.history.pushState({ modal: 'cv' }, '', '/cv');
-        }
-        setCvState({ isOpen: true, mode: 'viewer', routeProfileId: 'geral', versionSlug: null });
-    };
-
-    const closeResume = () => {
-        setCvState({ isOpen: false, mode: 'viewer', routeProfileId: null, versionSlug: null });
-        if (isCvPath(window.location.pathname)) {
-            const returnPath = isCvPath(previousPathRef.current)
-                ? '/'
-                : previousPathRef.current;
-            window.history.replaceState(null, '', returnPath);
-        }
-    };
+        return () => window.removeEventListener('popstate', handlePopState);
+    }, []);
 
     const handleSkipToContent = (event) => {
         scrollToSection('conteudo-principal', event);
         document.getElementById('conteudo-principal')?.focus();
     };
 
+    const isPrivateArea = routeView.type === 'admin' || routeView.type === 'cv-builder';
+
     const pageTitle = (() => {
-        if (!cvState.isOpen) return `${profileData.name} | ${profileData.role}`;
-        if (cvState.mode === 'builder') return `Criar Currículo | ${profileData.name}`;
-        if (cvState.routeProfileId === 'dados') return `Currículo (Dados & BI) | ${profileData.name}`;
-        if (cvState.routeProfileId === 'dev') return `Currículo (Dev) | ${profileData.name}`;
-        return `Currículo | ${profileData.name}`;
+        if (routeView.type === 'admin') return `Painel Admin | ${profileData.name}`;
+        if (routeView.type === 'cv-builder') return `Criar Currículo | ${profileData.name}`;
+        if (routeView.type === 'cv-viewer') {
+            const matchedProfile = (content.resumeProfiles || []).find(
+                (p) =>
+                    p.id === routeView.routeProfileId || p.slug === routeView.routeProfileId
+            );
+            if (matchedProfile && matchedProfile.id !== 'geral') {
+                return `Currículo (${matchedProfile.label}) | ${profileData.name}`;
+            }
+            return `Currículo | ${profileData.name}`;
+        }
+        return `${profileData.name} | ${profileData.role}`;
     })();
 
-    const resumeModalKey = `${cvState.mode}-${cvState.routeProfileId || cvState.versionSlug || 'geral'}`;
+    const resumeViewKey = `${routeView.type}-${routeView.routeProfileId || routeView.versionSlug || 'geral'}`;
 
-    return (
-        <>
-            <div className={`App ${cvState.isOpen ? 'no-print' : ''}`}>
-                <Helmet>
-                    <html lang="pt-BR" />
-                    <title>{pageTitle}</title>
-                    {cvState.isOpen && cvState.mode === 'builder' && (
-                        <meta name="robots" content="noindex, nofollow" />
-                    )}
-                    <meta name="description" content={profileData.description} />
-                    <link rel="canonical" href={profileData.siteUrl} />
+    const helmetNode = (
+        <Helmet>
+            <html lang="pt-BR" />
+            <title>{pageTitle}</title>
+            {isPrivateArea && <meta name="robots" content="noindex, nofollow" />}
+            <meta name="description" content={profileData.description} />
+            <link rel="canonical" href={profileData.siteUrl} />
 
-                    <meta property="og:locale" content="pt_BR" />
-                    <meta property="og:title" content={`${profileData.name} | Portfólio Profissional`} />
-                    <meta property="og:description" content={profileData.description} />
-                    <meta property="og:type" content="website" />
-                    <meta property="og:url" content={profileData.siteUrl} />
-                    <meta property="og:image" content={profileData.ogImage} />
-                    <meta property="og:image:width" content="1200" />
-                    <meta property="og:image:height" content="630" />
-                    <meta
-                        property="og:image:alt"
-                        content={`${profileData.name} — ${profileData.role}`}
-                    />
+            <meta property="og:locale" content="pt_BR" />
+            <meta property="og:title" content={`${profileData.name} | Portfólio Profissional`} />
+            <meta property="og:description" content={profileData.description} />
+            <meta property="og:type" content="website" />
+            <meta property="og:url" content={profileData.siteUrl} />
+            <meta property="og:image" content={profileData.ogImage} />
+            <meta property="og:image:width" content="1200" />
+            <meta property="og:image:height" content="630" />
+            <meta
+                property="og:image:alt"
+                content={`${profileData.name} — ${profileData.role}`}
+            />
 
-                    <meta name="twitter:card" content="summary_large_image" />
-                    <meta name="twitter:title" content={`${profileData.name} | ${profileData.role}`} />
-                    <meta name="twitter:description" content={profileData.description} />
-                    <meta name="twitter:image" content={profileData.ogImage} />
-                    <meta
-                        name="twitter:image:alt"
-                        content={`${profileData.name} — ${profileData.role}`}
-                    />
+            <meta name="twitter:card" content="summary_large_image" />
+            <meta name="twitter:title" content={`${profileData.name} | ${profileData.role}`} />
+            <meta name="twitter:description" content={profileData.description} />
+            <meta name="twitter:image" content={profileData.ogImage} />
+            <meta
+                name="twitter:image:alt"
+                content={`${profileData.name} — ${profileData.role}`}
+            />
 
-                    <script type="application/ld+json">
-                        {JSON.stringify(personStructuredData)}
-                    </script>
-                </Helmet>
+            <script type="application/ld+json">{JSON.stringify(personStructuredData)}</script>
+        </Helmet>
+    );
 
-                <a
-                    className="skip-link"
-                    href="/"
-                    onClick={handleSkipToContent}
-                >
-                    Pular para o conteúdo principal
-                </a>
+    // 1. Página dedicada exclusiva do Painel Admin (/admin e /login) — 100% desacoplada do currículo e do portfólio
+    if (routeView.type === 'admin') {
+        return (
+            <>
+                {helmetNode}
+                <Suspense fallback={null}>
+                    <AdminAuthGate
+                        targetLabel="Acesso ao Painel Admin"
+                        onBackToPortfolio={navigateToPortfolio}
+                    >
+                        {({ user, onLogout }) => (
+                            <AdminDashboard
+                                user={user}
+                                onLogout={onLogout}
+                                onOpenBuilder={navigateToBuilder}
+                                onBackToPortfolio={navigateToPortfolio}
+                            />
+                        )}
+                    </AdminAuthGate>
+                </Suspense>
+            </>
+        );
+    }
 
-                <Navbar />
+    // 2. Página dedicada e protegida do Montador de Currículo (/cv/criar)
+    if (routeView.type === 'cv-builder') {
+        return (
+            <>
+                {helmetNode}
+                <Suspense fallback={null}>
+                    <AdminAuthGate
+                        targetLabel="Montar Currículo • Login"
+                        onBackToPortfolio={navigateToPortfolio}
+                    >
+                        {({ onLogout }) => (
+                            <ResumeModal
+                                key={resumeViewKey}
+                                isOpen
+                                standalone
+                                mode="builder"
+                                routeProfileId={routeView.routeProfileId}
+                                versionSlug={routeView.versionSlug}
+                                onOpenAdmin={navigateToAdmin}
+                                onLogout={onLogout}
+                                onClose={navigateToPortfolio}
+                            />
+                        )}
+                    </AdminAuthGate>
+                </Suspense>
+            </>
+        );
+    }
 
-                <main id="conteudo-principal" tabIndex={-1}>
-                    <Home onOpenResume={openPublicResume} />
-                    <About />
-                    <Skills />
-                    <Projects />
-                    <Resume onOpenResume={openPublicResume} />
-                    <Contact />
-                </main>
-
-                <Footer onOpenBuilder={openPrivateBuilder} />
-                <BackToTop />
-            </div>
-
-            {cvState.isOpen && (
+    // 3. Página dedicada pública de visualização direta do currículo (/cv, /cv/dados, /cv/dev, /cv/<categoria>, /cv/:id)
+    if (routeView.type === 'cv-viewer') {
+        return (
+            <>
+                {helmetNode}
                 <Suspense fallback={null}>
                     <ResumeModal
-                        key={resumeModalKey}
-                        isOpen={cvState.isOpen}
-                        mode={cvState.mode}
-                        routeProfileId={cvState.routeProfileId}
-                        versionSlug={cvState.versionSlug}
-                        onOpenBuilder={openPrivateBuilder}
-                        onClose={closeResume}
+                        key={resumeViewKey}
+                        isOpen
+                        standalone
+                        mode="viewer"
+                        routeProfileId={routeView.routeProfileId}
+                        versionSlug={routeView.versionSlug}
+                        onOpenAdmin={isAdminAuthenticated ? navigateToAdmin : undefined}
+                        onClose={navigateToPortfolio}
                     />
                 </Suspense>
-            )}
-        </>
+            </>
+        );
+    }
+
+    // 4. Portfólio público principal
+    return (
+        <div className="App">
+            {helmetNode}
+
+            <a className="skip-link" href="/" onClick={handleSkipToContent}>
+                Pular para o conteúdo principal
+            </a>
+
+            <Navbar
+                isAdminAuthenticated={isAdminAuthenticated}
+                onOpenAdmin={navigateToAdmin}
+            />
+
+            <main id="conteudo-principal" tabIndex={-1}>
+                <Home onOpenResume={navigateToPublicResume} />
+                <About />
+                <Skills />
+                <Projects />
+                <Resume onOpenResume={navigateToPublicResume} />
+                <Contact />
+            </main>
+
+            <Footer
+                isAdminAuthenticated={isAdminAuthenticated}
+                onOpenAdmin={navigateToAdmin}
+            />
+            <BackToTop />
+        </div>
     );
 }
 

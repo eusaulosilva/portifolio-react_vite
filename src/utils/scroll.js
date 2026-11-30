@@ -1,3 +1,5 @@
+import { isEncodedResumeSlug } from './resumeCodec';
+
 export const SECTION_PATHS = {
     inicio: '/inicio',
     sobre: '/sobre',
@@ -7,13 +9,13 @@ export const SECTION_PATHS = {
     contato: '/contato',
 };
 
+export const ADMIN_PATHS = ['/admin', '/login'];
+
 export const CV_BUILDER_PATHS = ['/cv/criar', '/cv/builder'];
 
-export const CV_PRESET_PATHS = {
+export const CV_ALIAS_PATHS = {
     '/cv': 'geral',
     '/cv/geral': 'geral',
-    '/cv/dados': 'dados',
-    '/cv/dev': 'dev',
     '/cv/fullstack': 'dev',
     '/curriculo-pdf': 'geral',
 };
@@ -36,11 +38,15 @@ function normalizePath(pathname) {
     return (pathname || '/').replace(/\/+$/, '').toLowerCase() || '/';
 }
 
+export function isAdminPath(pathname) {
+    return ADMIN_PATHS.includes(normalizePath(pathname));
+}
+
 /**
  * Resolve rotas do currículo sob /cv:
- * - /cv/criar -> painel privado de montagem
- * - /cv, /cv/geral, /cv/dados, /cv/dev -> visualização direta do preset
- * - /cv/:id (ex: /cv/v-d20f230) -> visualização direta da versão personalizada
+ * - /cv/criar -> página protegida de montagem (exige login Firebase)
+ * - /cv, /cv/geral, /cv/dados, /cv/dev, /cv/<qualquer-categoria> -> visualização pública direta
+ * - /cv/v-... | /cv/v2-... | /cv/v3-... -> visualização pública de versão personalizada
  */
 export function getCvRouteInfo(pathname) {
     const normalized = normalizePath(pathname);
@@ -49,17 +55,21 @@ export function getCvRouteInfo(pathname) {
         return { mode: 'builder', profileId: null, versionSlug: null };
     }
 
-    if (Object.prototype.hasOwnProperty.call(CV_PRESET_PATHS, normalized)) {
+    if (Object.prototype.hasOwnProperty.call(CV_ALIAS_PATHS, normalized)) {
         return {
             mode: 'viewer',
-            profileId: CV_PRESET_PATHS[normalized],
+            profileId: CV_ALIAS_PATHS[normalized],
             versionSlug: null,
         };
     }
 
     const segments = normalized.split('/').filter(Boolean);
     if (segments.length === 2 && segments[0] === 'cv') {
-        return { mode: 'viewer', profileId: null, versionSlug: segments[1] };
+        const segment = segments[1];
+        if (isEncodedResumeSlug(segment)) {
+            return { mode: 'viewer', profileId: null, versionSlug: segment };
+        }
+        return { mode: 'viewer', profileId: segment, versionSlug: null };
     }
 
     return null;
@@ -67,6 +77,10 @@ export function getCvRouteInfo(pathname) {
 
 export function isCvPath(pathname) {
     return getCvRouteInfo(pathname) !== null;
+}
+
+export function isStandaloneRoute(pathname) {
+    return isAdminPath(pathname) || isCvPath(pathname);
 }
 
 export function getPathForSection(sectionId) {

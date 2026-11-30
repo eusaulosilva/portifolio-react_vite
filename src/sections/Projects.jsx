@@ -1,14 +1,21 @@
 import { useMemo, useState } from 'react';
 import { ProjectCard, Reveal } from '../components/ui';
 import { ChevronDownIcon } from '../components/ui/Icons';
-import { projectCategories, projectsData } from '../data';
+import { usePortfolioData } from '../context/PortfolioDataContext';
 import { scrollToSection } from '../utils/scroll';
 
 const INITIAL_VISIBLE_COUNT = 3;
 
 export default function Projects() {
+    const { content } = usePortfolioData();
+    const projectsData = content.projects;
+    const projectCategories = content.projectCategories;
     const [selectedCategory, setSelectedCategory] = useState('Todos');
     const [showAll, setShowAll] = useState(false);
+
+    const activeCategory = projectCategories.includes(selectedCategory)
+        ? selectedCategory
+        : 'Todos';
 
     const categoryCounts = useMemo(() => {
         const counts = { Todos: projectsData.length };
@@ -16,12 +23,12 @@ export default function Projects() {
             counts[project.category] = (counts[project.category] || 0) + 1;
         });
         return counts;
-    }, []);
+    }, [projectsData]);
 
     const filteredProjects = useMemo(() => {
-        if (selectedCategory === 'Todos') return projectsData;
-        return projectsData.filter((project) => project.category === selectedCategory);
-    }, [selectedCategory]);
+        if (activeCategory === 'Todos') return projectsData;
+        return projectsData.filter((project) => project.category === activeCategory);
+    }, [activeCategory, projectsData]);
 
     const hasMoreProjects = filteredProjects.length > INITIAL_VISIBLE_COUNT;
     const visibleProjects = showAll
@@ -55,7 +62,7 @@ export default function Projects() {
                         aria-label="Filtrar projetos por categoria"
                     >
                         {projectCategories.map((category) => {
-                            const isActive = selectedCategory === category;
+                            const isActive = activeCategory === category;
                             return (
                                 <button
                                     key={category}

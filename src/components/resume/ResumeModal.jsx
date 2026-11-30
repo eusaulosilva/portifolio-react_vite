@@ -1,28 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import '../../styles/resume-modal.css';
-import {
-    coursesData,
-    profileData,
-    projectsData,
-    resumeProfiles,
-} from '../../data';
+import { usePortfolioData } from '../../context/PortfolioDataContext';
 import { buildPublicResumePath, decodeShortResumeId } from '../../utils/resumeCodec';
+import { exportResumeElementToPdf, printResumeElementAsPdf } from '../../utils/resumePdf';
 import {
     CheckIcon,
     ChevronDownIcon,
     CloseIcon,
     CopyIcon,
+    DatabaseIcon,
     DownloadIcon,
     ExternalLinkIcon,
+    LogoutIcon,
+    PrinterIcon,
 } from '../ui/Icons';
 import ResumeCoursePicker from './ResumeCoursePicker';
 import ResumeDocument from './ResumeDocument';
 import ResumeProjectPicker from './ResumeProjectPicker';
-
-const ALL_PROJECT_IDS = projectsData.map((project) => project.id);
-const ALL_COURSE_IDS = coursesData.map((course) => course.id);
-const DEFAULT_PROFILE = resumeProfiles[0];
 
 const ZOOM_OPTIONS = [
     { id: 'fit', label: 'Ajustar' },
@@ -31,24 +25,30 @@ const ZOOM_OPTIONS = [
     { id: 1, label: '100%' },
 ];
 
-const FOCUSABLE_SELECTOR =
-    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+function resolveInitialConfig(routeProfileId, versionSlug, { projects, courses, profiles }) {
+    const allProjectIds = projects.map((project) => project.id);
+    const allCourseIds = courses.map((course) => course.id);
+    const defaultProfile = profiles[0];
 
-function resolveInitialConfig(routeProfileId, versionSlug) {
-    // 1. Tenta decodificar rota curta /:id (ex: /v-d20f230)
     if (versionSlug) {
-        const decoded = decodeShortResumeId(versionSlug);
-        if (decoded) return decoded;
+        const decoded = decodeShortResumeId(versionSlug, { projects, courses });
+        if (decoded) {
+            const matched =
+                profiles.find((p) => p.id === decoded.profileId || p.slug === decoded.profileId) ||
+                defaultProfile;
+            return {
+                ...decoded,
+                profileId: matched.id,
+            };
+        }
     }
 
-    // 2. Preset pela rota (/geral, /dados, /dev) ou fallback com query params legados
     const search = typeof window !== 'undefined' ? window.location.search : '';
     const params = new URLSearchParams(search);
 
-    const profileKey = routeProfileId || params.get('foco') || DEFAULT_PROFILE.id;
+    const profileKey = routeProfileId || params.get('foco') || defaultProfile.id;
     const matchedProfile =
-        resumeProfiles.find((p) => p.id === profileKey || p.slug === profileKey) ||
-        DEFAULT_PROFILE;
+        profiles.find((p) => p.id === profileKey || p.slug === profileKey) || defaultProfile;
 
     let projectIds = matchedProfile.projectIds;
     if (params.has('projetos')) {
@@ -59,7 +59,7 @@ function resolveInitialConfig(routeProfileId, versionSlug) {
                 : raw
                       .split(',')
                       .map((s) => s.trim())
-                      .filter((id) => ALL_PROJECT_IDS.includes(id));
+                      .filter((id) => allProjectIds.includes(id));
     }
 
     let courseIds = matchedProfile.courseIds;
@@ -71,7 +71,7 @@ function resolveInitialConfig(routeProfileId, versionSlug) {
                 : raw
                       .split(',')
                       .map((s) => s.trim())
-                      .filter((id) => ALL_COURSE_IDS.includes(id));
+                      .filter((id) => allCourseIds.includes(id));
     }
 
     const themeParam = params.get('cor');
@@ -111,27 +111,71 @@ async function copyTextToClipboard(text) {
 
 export default function ResumeModal({
     isOpen,
+    standalone = true,
     mode = 'viewer',
     routeProfileId = null,
     versionSlug = null,
-    onOpenBuilder,
+    onOpenAdmin,
+    onLogout,
     onClose,
 }) {
-    const isViewerMode = mode === 'viewer';
-    const initialConfig = useMemo(
-        () => resolveInitialConfig(routeProfileId, versionSlug),
-        [routeProfileId, versionSlug]
+    const { content } = usePortfolioData();
+    const profileData = content.profile;
+    const projectsData = content.projects;
+    const coursesData = content.courses;
+    const resumeProfiles = content.resumeProfiles;
+    const defaultProfile = resumeProfiles[0];
+
+    const allProjectIds = useMemo(
+        () => projectsData.map((project) => project.id),
+        [projectsData]
+    );
+    const allCourseIds = useMemo(
+        () => coursesData.map((course) => course.id),
+        [coursesData]
     );
 
-    const [activeProfileId, setActiveProfileId] = useState(initialConfig.profileId);
-    const [selectedProjectIds, setSelectedProjectIds] = useState(initialConfig.projectIds);
-    const [selectedCourseIds, setSelectedCourseIds] = useState(initialConfig.courseIds);
-    const [theme, setTheme] = useState(initialConfig.theme);
-    const [density, setDensity] = useState(initialConfig.density);
-    const [showAdditionalInfo, setShowAdditionalInfo] = useState(initialConfig.showAdditionalInfo);
+    const isViewerMode = mode === 'viewer';
+    const resolvedRouteConfig = useMemo(
+        () =>
+            resolveInitialConfig(routeProfileId, versionSlug, {
+                projects: projectsData,
+                courses: coursesData,
+                profiles: resumeProfiles,
+            }),
+        [routeProfileId, versionSlug, projectsData, coursesData, resumeProfiles]
+    );
+
+    const [draftProfileId, setDraftProfileId] = useState(resolvedRouteConfig.profileId);
+    const [draftProjectIds, setDraftProjectIds] = useState(resolvedRouteConfig.projectIds);
+    const [draftCourseIds, setDraftCourseIds] = useState(resolvedRouteConfig.courseIds);
+    const [draftTheme, setDraftTheme] = useState(resolvedRouteConfig.theme);
+    const [draftDensity, setDraftDensity] = useState(resolvedRouteConfig.density);
+    const [draftShowAdditionalInfo, setDraftShowAdditionalInfo] = useState(
+        resolvedRouteConfig.showAdditionalInfo
+    );
     const [zoomMode, setZoomMode] = useState('fit');
     const [isMobileOptionsOpen, setIsMobileOptionsOpen] = useState(false);
     const [copiedLink, setCopiedLink] = useState(false);
+    const [pdfAction, setPdfAction] = useState(null); // null | 'download' | 'print'
+    const [exportError, setExportError] = useState('');
+    const isGeneratingPdf = pdfAction !== null;
+
+    // No modo público (viewer), acompanha automaticamente atualizações vindas do Firestore
+    const activeProfileId = isViewerMode ? resolvedRouteConfig.profileId : draftProfileId;
+    const selectedProjectIds = useMemo(() => {
+        const ids = isViewerMode ? resolvedRouteConfig.projectIds : draftProjectIds;
+        return ids.filter((id) => allProjectIds.includes(id));
+    }, [isViewerMode, resolvedRouteConfig.projectIds, draftProjectIds, allProjectIds]);
+    const selectedCourseIds = useMemo(() => {
+        const ids = isViewerMode ? resolvedRouteConfig.courseIds : draftCourseIds;
+        return ids.filter((id) => allCourseIds.includes(id));
+    }, [isViewerMode, resolvedRouteConfig.courseIds, draftCourseIds, allCourseIds]);
+    const theme = isViewerMode ? resolvedRouteConfig.theme : draftTheme;
+    const density = isViewerMode ? resolvedRouteConfig.density : draftDensity;
+    const showAdditionalInfo = isViewerMode
+        ? resolvedRouteConfig.showAdditionalInfo
+        : draftShowAdditionalInfo;
 
     const [previewMetrics, setPreviewMetrics] = useState({
         containerWidth: 0,
@@ -139,29 +183,24 @@ export default function ResumeModal({
         paperHeight: 0,
     });
 
-    const modalShellRef = useRef(null);
-    const closeButtonRef = useRef(null);
-    const previousFocusRef = useRef(null);
     const previewBodyRef = useRef(null);
     const paperMeasureRef = useRef(null);
     const copyTimerRef = useRef(null);
-    const secretTapRef = useRef({ count: 0, lastAt: 0 });
 
     const activeProfile = useMemo(
-        () => resumeProfiles.find((p) => p.id === activeProfileId) || DEFAULT_PROFILE,
-        [activeProfileId]
+        () => resumeProfiles.find((p) => p.id === activeProfileId) || defaultProfile,
+        [resumeProfiles, activeProfileId, defaultProfile]
     );
 
-    const selectedProjects = useMemo(
-        () => projectsData.filter((project) => selectedProjectIds.includes(project.id)),
-        [selectedProjectIds]
-    );
+    const selectedProjects = useMemo(() => {
+        const map = new Map(projectsData.map((project) => [project.id, project]));
+        return selectedProjectIds.map((id) => map.get(id)).filter(Boolean);
+    }, [projectsData, selectedProjectIds]);
 
-    // Preserva exatamente a ordem personalizada escolhida no seletor de cursos
     const selectedCourses = useMemo(() => {
         const map = new Map(coursesData.map((course) => [course.id, course]));
         return selectedCourseIds.map((id) => map.get(id)).filter(Boolean);
-    }, [selectedCourseIds]);
+    }, [coursesData, selectedCourseIds]);
 
     const currentConfig = useMemo(
         () => ({
@@ -182,77 +221,29 @@ export default function ResumeModal({
         ]
     );
 
-    // Rota curta direta (/geral, /dados, /dev ou /v-... quando customizado)
     const publicShareInfo = useMemo(() => {
         const origin =
             typeof window !== 'undefined' && window.location.origin
                 ? window.location.origin
                 : profileData.siteUrl.replace(/\/$/, '');
-        const relativePath = buildPublicResumePath(currentConfig);
+        const relativePath = buildPublicResumePath(currentConfig, {
+            projects: projectsData,
+            courses: coursesData,
+            profiles: resumeProfiles,
+        });
         return {
             relativePath,
             fullUrl: `${origin}${relativePath}`,
         };
-    }, [currentConfig]);
+    }, [currentConfig, profileData.siteUrl, projectsData, coursesData, resumeProfiles]);
 
-    // Focus trap, Esc e bloqueio de scroll da página atrás do modal
     useEffect(() => {
-        if (!isOpen) return;
-
-        previousFocusRef.current = document.activeElement;
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-
-        closeButtonRef.current?.focus();
-
-        const handleKeyDown = (event) => {
-            if (event.key === 'Escape') {
-                onClose();
-                return;
-            }
-
-            if (event.key === 'Tab' && modalShellRef.current) {
-                const focusables = Array.from(
-                    modalShellRef.current.querySelectorAll(FOCUSABLE_SELECTOR)
-                ).filter((el) => el.offsetParent !== null);
-
-                if (focusables.length === 0) return;
-
-                const first = focusables[0];
-                const last = focusables[focusables.length - 1];
-
-                if (event.shiftKey) {
-                    if (
-                        document.activeElement === first ||
-                        !modalShellRef.current.contains(document.activeElement)
-                    ) {
-                        event.preventDefault();
-                        last.focus();
-                    }
-                } else if (
-                    document.activeElement === last ||
-                    !modalShellRef.current.contains(document.activeElement)
-                ) {
-                    event.preventDefault();
-                    first.focus();
-                }
-            }
-        };
-
-        window.addEventListener('keydown', handleKeyDown);
         return () => {
-            document.body.style.overflow = previousOverflow;
-            window.removeEventListener('keydown', handleKeyDown);
-            if (copyTimerRef.current) {
-                clearTimeout(copyTimerRef.current);
-            }
-            if (previousFocusRef.current instanceof HTMLElement) {
-                previousFocusRef.current.focus();
-            }
+            if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
         };
-    }, [isOpen, onClose]);
+    }, []);
 
-    // Escala visual da folha A4 fixa (210mm x 297mm) para caber na tela em desktop e mobile
+    // Escala visual da folha A4 fixa (210mm x 297mm) para caber proporcionalmente na tela
     useEffect(() => {
         if (!isOpen) return;
 
@@ -306,31 +297,14 @@ export default function ResumeModal({
 
     if (!isOpen) return null;
 
-    // Acesso discreto ao /criar no celular/desktop: 3 toques rápidos no seu nome na barra pública
-    const handleSecretTitleTap = () => {
-        if (!isViewerMode || !onOpenBuilder) return;
-        const now = Date.now();
-        if (now - secretTapRef.current.lastAt > 900) {
-            secretTapRef.current = { count: 1, lastAt: now };
-            return;
-        }
-        const nextCount = secretTapRef.current.count + 1;
-        if (nextCount >= 3) {
-            secretTapRef.current = { count: 0, lastAt: 0 };
-            onOpenBuilder();
-        } else {
-            secretTapRef.current = { count: nextCount, lastAt: now };
-        }
-    };
-
     const handleSelectProfile = (profile) => {
-        setActiveProfileId(profile.id);
-        setSelectedProjectIds(profile.projectIds);
-        setSelectedCourseIds(profile.courseIds);
+        setDraftProfileId(profile.id);
+        setDraftProjectIds(profile.projectIds);
+        setDraftCourseIds(profile.courseIds);
     };
 
     const toggleProject = (projectId) => {
-        setSelectedProjectIds((prev) =>
+        setDraftProjectIds((prev) =>
             prev.includes(projectId)
                 ? prev.filter((id) => id !== projectId)
                 : [...prev, projectId]
@@ -338,15 +312,26 @@ export default function ResumeModal({
     };
 
     const toggleCourse = (courseId) => {
-        setSelectedCourseIds((prev) =>
+        setDraftCourseIds((prev) =>
             prev.includes(courseId)
                 ? prev.filter((id) => id !== courseId)
                 : [...prev, courseId]
         );
     };
 
+    const moveProject = (projectId, direction) => {
+        setDraftProjectIds((prev) => {
+            const idx = prev.indexOf(projectId);
+            const target = idx + direction;
+            if (idx === -1 || target < 0 || target >= prev.length) return prev;
+            const next = [...prev];
+            [next[idx], next[target]] = [next[target], next[idx]];
+            return next;
+        });
+    };
+
     const moveCourse = (courseId, direction) => {
-        setSelectedCourseIds((prev) => {
+        setDraftCourseIds((prev) => {
             const idx = prev.indexOf(courseId);
             const target = idx + direction;
             if (idx === -1 || target < 0 || target >= prev.length) return prev;
@@ -367,34 +352,60 @@ export default function ResumeModal({
         }
     };
 
-    const handleDownloadPdf = () => {
-        const originalTitle = document.title;
-        const safeName = profileData.fullName
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .replace(/\s+/g, '-');
+    const buildPdfFileName = () => {
+        const cleanSegment = (text) =>
+            (text || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-zA-Z0-9\s-]/g, ' ')
+                .trim()
+                .replace(/\s+/g, '-')
+                .replace(/-+/g, '-');
 
-        document.title = `Curriculo-${safeName}`;
-
-        let restored = false;
-        const restoreTitle = () => {
-            if (restored) return;
-            restored = true;
-            document.title = originalTitle;
-            window.removeEventListener('afterprint', restoreTitle);
-            window.removeEventListener('focus', handleFocusRestore);
-        };
-
-        const handleFocusRestore = () => {
-            setTimeout(restoreTitle, 300);
-        };
-
-        window.addEventListener('afterprint', restoreTitle, { once: true });
-        window.addEventListener('focus', handleFocusRestore, { once: true });
-        window.print();
+        const safeName = cleanSegment(profileData.fullName) || 'Curriculo';
+        const suffix =
+            activeProfile.id !== 'geral'
+                ? `-${cleanSegment(activeProfile.label || activeProfile.slug || activeProfile.id)}`
+                : '';
+        return `Curriculo-${safeName}${suffix}.pdf`;
     };
 
-    // Escala a folha fixa A4 (210mm) para caber proporcionalmente em qualquer tela sem alterar o layout A4
+    // Botão principal: baixa o arquivo .pdf diretamente (engine única)
+    const handleDirectDownloadPdf = async () => {
+        const rootEl = paperMeasureRef.current?.querySelector('.resume-sheets-root');
+        if (!rootEl || isGeneratingPdf) return;
+
+        setPdfAction('download');
+        setExportError('');
+        try {
+            await exportResumeElementToPdf(rootEl, buildPdfFileName(), profileData.fullName);
+        } catch (err) {
+            setExportError(
+                err?.message || 'Não foi possível gerar o PDF. Tente novamente em instantes.'
+            );
+        } finally {
+            setPdfAction(null);
+        }
+    };
+
+    // Botão secundário: imprime exatamente o mesmo PDF gerado via blob + iframe
+    const handlePrintPdf = async () => {
+        const rootEl = paperMeasureRef.current?.querySelector('.resume-sheets-root');
+        if (!rootEl || isGeneratingPdf) return;
+
+        setPdfAction('print');
+        setExportError('');
+        try {
+            await printResumeElementAsPdf(rootEl, buildPdfFileName(), profileData.fullName);
+        } catch (err) {
+            setExportError(
+                err?.message || 'Não foi possível preparar a impressão do PDF. Tente baixar o PDF.'
+            );
+        } finally {
+            setPdfAction(null);
+        }
+    };
+
     const fitScale =
         previewMetrics.containerWidth > 0 && previewMetrics.paperWidth > 0
             ? Math.min(1, Math.max(0.32, previewMetrics.containerWidth / previewMetrics.paperWidth))
@@ -420,6 +431,11 @@ export default function ResumeModal({
 
     const previewDocument = (
         <div className="resume-modal-body" ref={previewBodyRef}>
+            {exportError && (
+                <div className="resume-export-error no-print" role="alert">
+                    {exportError}
+                </div>
+            )}
             <div className="resume-paper-stage" style={stageStyle}>
                 <div
                     className="resume-paper-scale"
@@ -458,29 +474,23 @@ export default function ResumeModal({
         </div>
     );
 
-    const modalContent = (
+    return (
         <div
-            className={`resume-modal-overlay ${isViewerMode ? 'is-viewer-mode' : ''}`}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="resume-modal-title"
-            onClick={(e) => {
-                if (!isViewerMode && e.target === e.currentTarget) onClose();
-            }}
+            className={`resume-page-wrapper ${standalone ? 'is-standalone' : ''} ${
+                isViewerMode ? 'is-viewer-mode' : 'is-builder-mode'
+            }`}
         >
             <div
-                className={`resume-modal-shell ${isViewerMode ? 'is-viewer-mode' : ''}`}
-                ref={modalShellRef}
+                className={`resume-modal-shell ${isViewerMode ? 'is-viewer-mode' : ''} ${
+                    standalone ? 'is-standalone-shell' : ''
+                }`}
             >
                 {isViewerMode ? (
-                    /* Rotas diretas (/geral, /dados, /dev, /:id): somente o arquivo A4 pronto, sem editor */
+                    /* Rotas públicas diretas (/cv, /cv/dados, /cv/dev, /cv/<categoria>, /cv/:id) — sem edição nem atalhos ocultos */
                     <div className="resume-preview-pane resume-viewer-pane">
                         <header className="resume-viewer-topbar no-print">
-                            <div
-                                className="resume-modal-toolbar-info resume-viewer-title"
-                                onClick={handleSecretTitleTap}
-                            >
-                                <h2 id="resume-modal-title">{profileData.fullName}</h2>
+                            <div className="resume-modal-toolbar-info resume-viewer-title">
+                                <h1 id="resume-modal-title">{profileData.fullName}</h1>
                                 <span className="resume-modal-hint">{activeProfile.role}</span>
                             </div>
 
@@ -490,14 +500,45 @@ export default function ResumeModal({
                                 <button
                                     type="button"
                                     className="resume-btn-print resume-viewer-print-btn"
-                                    onClick={handleDownloadPdf}
+                                    onClick={handleDirectDownloadPdf}
+                                    disabled={isGeneratingPdf}
+                                    aria-busy={pdfAction === 'download'}
                                 >
                                     <DownloadIcon size={15} />
-                                    <span>Salvar em PDF</span>
+                                    <span>
+                                        {pdfAction === 'download'
+                                            ? 'Gerando PDF...'
+                                            : 'Baixar PDF'}
+                                    </span>
                                 </button>
 
                                 <button
-                                    ref={closeButtonRef}
+                                    type="button"
+                                    className="resume-btn-secondary-action"
+                                    onClick={handlePrintPdf}
+                                    disabled={isGeneratingPdf}
+                                    aria-busy={pdfAction === 'print'}
+                                    title="Imprimir exatamente o mesmo PDF gerado"
+                                >
+                                    <PrinterIcon size={14} />
+                                    <span>
+                                        {pdfAction === 'print' ? 'Preparando...' : 'Imprimir'}
+                                    </span>
+                                </button>
+
+                                {onOpenAdmin && (
+                                    <button
+                                        type="button"
+                                        className="resume-btn-secondary-action"
+                                        onClick={onOpenAdmin}
+                                        title="Abrir Painel Admin (/admin)"
+                                    >
+                                        <DatabaseIcon size={14} />
+                                        <span>Admin</span>
+                                    </button>
+                                )}
+
+                                <button
                                     type="button"
                                     className="resume-btn-portfolio"
                                     onClick={onClose}
@@ -511,19 +552,18 @@ export default function ResumeModal({
                         {previewDocument}
                     </div>
                 ) : (
-                    /* Painel Privado isolado em /cv/criar */
+                    /* Página privada autenticada do montador (/cv/criar) */
                     <>
-                        <aside className="resume-sidebar">
+                        <aside className="resume-sidebar no-print">
                             <div className="resume-modal-toolbar-info">
-                                <h2 id="resume-modal-title">Criar Currículo</h2>
+                                <h1 id="resume-modal-title">Montar Currículo</h1>
                                 <span className="resume-modal-hint">
-                                    Painel /cv/criar • Folha A4 fixa
+                                    /cv/criar • Folha A4 fixa
                                 </span>
                             </div>
 
                             <div className="resume-sidebar-close-wrap">
                                 <button
-                                    ref={closeButtonRef}
                                     type="button"
                                     className="resume-btn-close"
                                     onClick={onClose}
@@ -533,7 +573,6 @@ export default function ResumeModal({
                                 </button>
                             </div>
 
-                            {/* Botão recolhível para telas menores no painel /criar */}
                             <button
                                 type="button"
                                 className={`resume-mobile-options-toggle ${isMobileOptionsOpen ? 'is-open' : ''}`}
@@ -556,19 +595,21 @@ export default function ResumeModal({
                                 id="resume-sidebar-controls"
                                 className={`resume-sidebar-body ${isMobileOptionsOpen ? 'is-mobile-open' : ''}`}
                             >
-                                {/* 1. Foco da vaga estrutural */}
+                                {/* 1. Categorias / Focos do currículo (suporta todas as categorias cadastradas) */}
                                 <div className="resume-control-group">
-                                    <span className="resume-picker-label">Foco da vaga</span>
+                                    <span className="resume-picker-label">
+                                        Categoria / Foco da vaga
+                                    </span>
                                     <div
-                                        className="resume-segmented"
+                                        className="resume-focus-grid"
                                         role="group"
-                                        aria-label="Escolher foco do currículo"
+                                        aria-label="Escolher categoria do currículo"
                                     >
                                         {resumeProfiles.map((profile) => (
                                             <button
                                                 key={profile.id}
                                                 type="button"
-                                                className={`resume-seg-btn ${activeProfileId === profile.id ? 'active' : ''}`}
+                                                className={`resume-focus-pill ${activeProfileId === profile.id ? 'active' : ''}`}
                                                 onClick={() => handleSelectProfile(profile)}
                                                 aria-pressed={activeProfileId === profile.id}
                                             >
@@ -581,7 +622,7 @@ export default function ResumeModal({
                                     </p>
                                 </div>
 
-                                {/* 2. Escolha direta entre Padrão ou Compacto */}
+                                {/* 2. Modo A4 */}
                                 <div className="resume-setting-row">
                                     <span className="resume-picker-label">Modo A4</span>
                                     <div
@@ -592,7 +633,7 @@ export default function ResumeModal({
                                         <button
                                             type="button"
                                             className={`resume-seg-btn ${density === 'comfortable' ? 'active' : ''}`}
-                                            onClick={() => setDensity('comfortable')}
+                                            onClick={() => setDraftDensity('comfortable')}
                                             aria-pressed={density === 'comfortable'}
                                         >
                                             Padrão
@@ -600,7 +641,7 @@ export default function ResumeModal({
                                         <button
                                             type="button"
                                             className={`resume-seg-btn ${density === 'compact' ? 'active' : ''}`}
-                                            onClick={() => setDensity('compact')}
+                                            onClick={() => setDraftDensity('compact')}
                                             aria-pressed={density === 'compact'}
                                         >
                                             Compacto
@@ -608,7 +649,7 @@ export default function ResumeModal({
                                     </div>
                                 </div>
 
-                                {/* 3. Cor de destaque */}
+                                {/* 3. Cor */}
                                 <div className="resume-setting-row">
                                     <span className="resume-picker-label">Cor</span>
                                     <div
@@ -619,7 +660,7 @@ export default function ResumeModal({
                                         <button
                                             type="button"
                                             className={`resume-seg-btn ${theme === 'purple' ? 'active' : ''}`}
-                                            onClick={() => setTheme('purple')}
+                                            onClick={() => setDraftTheme('purple')}
                                             aria-pressed={theme === 'purple'}
                                         >
                                             Roxo
@@ -627,7 +668,7 @@ export default function ResumeModal({
                                         <button
                                             type="button"
                                             className={`resume-seg-btn ${theme === 'classic' ? 'active' : ''}`}
-                                            onClick={() => setTheme('classic')}
+                                            onClick={() => setDraftTheme('classic')}
                                             aria-pressed={theme === 'classic'}
                                         >
                                             Clássico
@@ -635,25 +676,26 @@ export default function ResumeModal({
                                     </div>
                                 </div>
 
-                                {/* 4. Projetos (1-3 = 1 col; 4+ = 2 cols) */}
+                                {/* 4. Projetos */}
                                 <div className="resume-control-divider" aria-hidden="true" />
                                 <ResumeProjectPicker
                                     projects={projectsData}
                                     selectedIds={selectedProjectIds}
                                     defaultIds={activeProfile.projectIds}
-                                    allIds={ALL_PROJECT_IDS}
-                                    onSelectIds={setSelectedProjectIds}
+                                    allIds={allProjectIds}
+                                    onSelectIds={setDraftProjectIds}
                                     onToggleProject={toggleProject}
+                                    onMoveProject={moveProject}
                                 />
 
-                                {/* 5. Cursos (seleção livre + reordenação) */}
+                                {/* 5. Cursos */}
                                 <div className="resume-control-divider" aria-hidden="true" />
                                 <ResumeCoursePicker
                                     courses={coursesData}
                                     selectedIds={selectedCourseIds}
                                     defaultIds={activeProfile.courseIds}
-                                    allIds={ALL_COURSE_IDS}
-                                    onSelectIds={setSelectedCourseIds}
+                                    allIds={allCourseIds}
+                                    onSelectIds={setDraftCourseIds}
                                     onToggleCourse={toggleCourse}
                                     onMoveCourse={moveCourse}
                                 />
@@ -666,7 +708,9 @@ export default function ResumeModal({
                                         <button
                                             type="button"
                                             className={`resume-picker-chip ${showAdditionalInfo ? 'selected' : ''}`}
-                                            onClick={() => setShowAdditionalInfo((prev) => !prev)}
+                                            onClick={() =>
+                                                setDraftShowAdditionalInfo((prev) => !prev)
+                                            }
                                             aria-pressed={showAdditionalInfo}
                                         >
                                             <span className="resume-chip-check" aria-hidden="true">
@@ -684,14 +728,38 @@ export default function ResumeModal({
 
                             <div className="resume-sidebar-footer">
                                 <div className="resume-footer-actions">
-                                    <button
-                                        type="button"
-                                        className="resume-btn-print"
-                                        onClick={handleDownloadPdf}
-                                    >
-                                        <DownloadIcon size={16} />
-                                        <span>Salvar em PDF</span>
-                                    </button>
+                                    <div className="resume-export-pair">
+                                        <button
+                                            type="button"
+                                            className="resume-btn-print"
+                                            onClick={handleDirectDownloadPdf}
+                                            disabled={isGeneratingPdf}
+                                            aria-busy={pdfAction === 'download'}
+                                        >
+                                            <DownloadIcon size={15} />
+                                            <span>
+                                                {pdfAction === 'download'
+                                                    ? 'Gerando PDF...'
+                                                    : 'Baixar PDF'}
+                                            </span>
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            className="resume-btn-secondary-action"
+                                            onClick={handlePrintPdf}
+                                            disabled={isGeneratingPdf}
+                                            aria-busy={pdfAction === 'print'}
+                                            title="Imprimir exatamente o mesmo PDF gerado"
+                                        >
+                                            <PrinterIcon size={14} />
+                                            <span>
+                                                {pdfAction === 'print'
+                                                    ? 'Preparando...'
+                                                    : 'Imprimir'}
+                                            </span>
+                                        </button>
+                                    </div>
 
                                     <div className="resume-share-row">
                                         <button
@@ -733,14 +801,39 @@ export default function ResumeModal({
                             </div>
                         </aside>
 
-                        {/* Área direita: Folha A4 fixa com controle de zoom */}
                         <div className="resume-preview-pane">
                             <div className="resume-preview-bar no-print">
-                                <span className="resume-preview-status">
-                                    {activeProfile.label} •{' '}
-                                    {density === 'compact' ? 'Compacto' : 'Padrão'} •{' '}
-                                    {theme === 'purple' ? 'Roxo' : 'Clássico'}
-                                </span>
+                                <div className="resume-preview-bar-left">
+                                    <span className="resume-preview-status">
+                                        {activeProfile.label} •{' '}
+                                        {density === 'compact' ? 'Compacto' : 'Padrão'} •{' '}
+                                        {theme === 'purple' ? 'Roxo' : 'Clássico'}
+                                    </span>
+
+                                    {onOpenAdmin && (
+                                        <button
+                                            type="button"
+                                            className="resume-btn-admin-nav"
+                                            onClick={onOpenAdmin}
+                                            title="Abrir página do Painel Admin (/admin)"
+                                        >
+                                            <DatabaseIcon size={13} />
+                                            <span>Painel Admin</span>
+                                        </button>
+                                    )}
+
+                                    {onLogout && (
+                                        <button
+                                            type="button"
+                                            className="resume-btn-admin-nav resume-btn-admin-logout"
+                                            onClick={onLogout}
+                                            title="Encerrar sessão"
+                                        >
+                                            <LogoutIcon size={13} />
+                                            <span>Sair</span>
+                                        </button>
+                                    )}
+                                </div>
 
                                 {zoomBar}
                             </div>
@@ -752,6 +845,4 @@ export default function ResumeModal({
             </div>
         </div>
     );
-
-    return createPortal(modalContent, document.body);
 }

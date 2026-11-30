@@ -2,7 +2,7 @@ export const profileData = {
     name: "Saulo Silva",
     fullName: "Saulo José da Silva Oliveira",
     brand: "Saulo",
-    brandAccent: ".dev",
+    brandAccent: " Silva",
     role: "Desenvolvedor Full Stack & Analista de Dados",
     location: "Taguatinga, Brasília-DF",
     phone: "61 99834-0336",
@@ -15,6 +15,12 @@ export const profileData = {
     apiContactUrl: "https://api.eusaulosilva.com.br/api/enviar-email",
     description:
         "Portfólio profissional de Saulo José da Silva Oliveira — Desenvolvedor Full Stack e Analista de Dados. Bacharel em Ciência da Computação e pós-graduando em Ciência de Dados e Big Data Analytics.",
+    aboutText: [
+        "Sou bacharel em Ciência da Computação pelo UDF, pós-graduando em **Ciência de Dados e Big Data Analytics** pela Cruzeiro do Sul Virtual e possuo um perfil híbrido que une o **Desenvolvimento Full Stack** à **Análise de Dados**.",
+        "Com experiência prática como Analista de Dados na **BB Administradora de Consórcios S.A.** e atuação em gestão e automação de processos no UDF, trabalho com indicadores financeiros e operacionais usando SQL, Python, Power BI, Streamlit e Excel/VBA.",
+        "No desenvolvimento de software, construo aplicações modernas e escaláveis com **React, Vite e Node.js**, bancos de dados **PostgreSQL, SQLite e Firebase** e apps mobile em **Flutter** — aplicados em projetos como o Job Finder, o Pobreokê e o ManScan.",
+        "Também valorizo comunidade e liderança técnica, tendo atuado como **Líder de Comunidade e Caravana na Campus Party (2023–2025)**, monitor acadêmico e representante de turma na UDF. Meu foco é entregar produtos que unam alta performance, design intuitivo e inteligência de dados.",
+    ].join("\n\n"),
 };
 
 export const navLinks = [

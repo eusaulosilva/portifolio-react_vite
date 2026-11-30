@@ -2,11 +2,22 @@
    MODAL DE CURRÍCULO DINÂMICO (/criar PRIVADO + /geral /dados /dev /:id PÚBLICO)
    FOLHA A4 FIXA (210mm x 297mm) SEM RESPONSIVIDADE INTERNA + 2 MODOS (PADRÃO / COMPACTO)
    ========================================================================== */
+.resume-page-wrapper {
+  width: 100%;
+  min-height: 100vh;
+  height: 100vh;
+  background: #0e0e12;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: fadeInModal 0.18s ease-out;
+}
+
 .resume-modal-overlay {
   position: fixed;
   inset: 0;
   z-index: 2000;
-  background: rgba(8, 8, 12, 0.84);
+  background: rgba(14, 14, 18, 0.88);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   display: flex;
@@ -18,7 +29,7 @@
 
 .resume-modal-overlay.is-viewer-mode {
   padding: 0;
-  background: #14141a;
+  background: #0e0e12;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -38,12 +49,22 @@
   height: 92vh;
   max-height: 92vh;
   display: grid;
-  grid-template-columns: 344px minmax(0, 1fr);
+  grid-template-columns: 356px minmax(0, 1fr);
   background: #14141a;
-  border: 1px solid rgba(192, 132, 252, 0.25);
+  border: 1px solid rgba(192, 132, 252, 0.24);
   border-radius: 18px;
-  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.55);
   overflow: hidden;
+}
+
+.resume-modal-shell.is-standalone-shell {
+  max-width: none;
+  width: 100%;
+  height: 100vh;
+  max-height: 100vh;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .resume-modal-shell.is-viewer-mode {
@@ -66,7 +87,7 @@
   outline-offset: -2px;
 }
 
-/* Modo Visualização Pública (/geral, /dados, /dev, /:id): barra enxuta sem editor */
+/* Modo Visualização Pública (/cv, /cv/dados, /cv/dev, /cv/<categoria>, /cv/:id) */
 .resume-viewer-pane {
   flex: 1 1 auto;
   min-height: 0;
@@ -77,27 +98,29 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 1rem;
-  padding: 0.75rem 1.5rem;
-  background: #101016;
-  border-bottom: 1px solid var(--cor-borda-vidro);
+  padding: 0.78rem 1.5rem;
+  background: #14141a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   flex-shrink: 0;
 }
 
 .resume-viewer-title {
   padding: 0 !important;
   border-bottom: none !important;
-  user-select: none;
 }
 
+.resume-viewer-title h1,
 .resume-viewer-title h2 {
+  font-family: var(--fonte-primaria);
   font-size: 0.94rem;
-  margin-bottom: 0.12rem;
+  margin: 0 0 0.12rem;
+  color: var(--cor-secundaria);
 }
 
 .resume-viewer-actions {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.55rem;
   flex-shrink: 0;
 }
 
@@ -107,6 +130,97 @@
   font-size: 0.84rem !important;
 }
 
+.resume-btn-secondary-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.56rem 0.92rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--cor-secundaria);
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.resume-btn-secondary-action:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(198, 159, 255, 0.45);
+  color: #ffffff;
+}
+
+.resume-btn-secondary-action:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.resume-export-pair {
+  display: grid;
+  grid-template-columns: 1.35fr 0.95fr;
+  gap: 0.45rem;
+}
+
+.resume-export-error {
+  width: 100%;
+  max-width: 794px;
+  padding: 0.72rem 1rem;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+.resume-focus-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.36rem;
+}
+
+.resume-focus-pill {
+  padding: 0.38rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--cor-texto-corpo);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.resume-focus-pill:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--cor-secundaria);
+}
+
+.resume-focus-pill.active {
+  background: rgba(139, 61, 255, 0.26);
+  border-color: rgba(198, 159, 255, 0.55);
+  color: #ffffff;
+}
+
+.resume-course-meta-line {
+  display: inline;
+}
+
+.resume-course-cert-link {
+  color: var(--cv-accent);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.resume-course-cert-link:hover {
+  text-decoration: underline;
+}
+
 .resume-btn-portfolio {
   display: inline-flex;
   align-items: center;
@@ -114,8 +228,8 @@
   gap: 0.4rem;
   padding: 0.56rem 0.95rem;
   border-radius: 10px;
-  border: 1px solid var(--cor-borda-vidro);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
   color: var(--cor-secundaria);
   font-size: 0.82rem;
   font-weight: 600;
@@ -125,12 +239,12 @@
 }
 
 .resume-btn-portfolio:hover {
-  background: rgba(147, 34, 253, 0.14);
-  border-color: rgba(192, 132, 252, 0.45);
+  background: rgba(139, 61, 255, 0.18);
+  border-color: rgba(198, 159, 255, 0.48);
   color: #ffffff;
 }
 
-/* Painel Lateral Esquerdo (/criar) */
+/* Painel Lateral Esquerdo (/cv/criar) */
 .resume-sidebar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -141,8 +255,8 @@
     'footer footer';
   min-height: 0;
   min-width: 0;
-  background: #101016;
-  border-right: 1px solid var(--cor-borda-vidro);
+  background: #131319;
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .resume-modal-toolbar-info {
@@ -152,12 +266,13 @@
   justify-content: center;
   min-width: 0;
   padding: 1.15rem 0.5rem 0.95rem 1.25rem;
-  border-bottom: 1px solid var(--cor-borda-vidro);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
+.resume-modal-toolbar-info h1,
 .resume-modal-toolbar-info h2 {
   font-family: var(--fonte-primaria);
-  font-size: 1rem;
+  font-size: 0.98rem;
   margin: 0 0 0.22rem;
   color: var(--cor-secundaria);
 }
@@ -621,7 +736,7 @@
   min-width: 0;
   background:
     radial-gradient(circle at 50% 0%, rgba(147, 34, 253, 0.08), transparent 55%),
-    #1b1b23;
+    #181821;
 }
 
 .resume-preview-bar {
@@ -630,10 +745,18 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.5rem 0.75rem;
-  padding: 0.62rem 1.35rem;
-  background: rgba(16, 16, 22, 0.75);
-  border-bottom: 1px solid var(--cor-borda-vidro);
+  padding: 0.65rem 1.35rem;
+  background: rgba(20, 20, 26, 0.92);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   flex-shrink: 0;
+}
+
+.resume-preview-bar-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.6rem;
+  min-width: 0;
 }
 
 .resume-preview-status {
@@ -644,6 +767,40 @@
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
+}
+
+.resume-btn-admin-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.28rem 0.62rem;
+  border-radius: 7px;
+  border: 1px solid rgba(192, 132, 252, 0.3);
+  background: rgba(147, 34, 253, 0.14);
+  color: var(--cor-secundaria);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.resume-btn-admin-nav:hover {
+  background: rgba(147, 34, 253, 0.28);
+  border-color: var(--cor-terciaria-clara);
+  color: #ffffff;
+}
+
+.resume-btn-admin-logout {
+  border-color: var(--cor-borda-vidro);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--cor-texto-corpo);
+}
+
+.resume-btn-admin-logout:hover {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(239, 68, 68, 0.14);
+  color: #fecaca;
 }
 
 .resume-zoom-controls {
@@ -737,6 +894,20 @@
 
 .resume-a4-ruler {
   width: 1px;
+  height: 256mm;
+}
+
+.resume-measure-sandbox.is-autofit-1 .resume-a4-ruler {
+  height: 258mm;
+}
+
+.resume-measure-sandbox.is-autofit-2 .resume-a4-ruler {
+  height: 260mm;
+}
+
+.resume-measure-sandbox.is-autofit-3 .resume-a4-ruler,
+.resume-measure-sandbox.is-compact .resume-a4-ruler,
+.resume-sheets-root.is-compact .resume-a4-ruler {
   height: 262mm;
 }
 
@@ -754,7 +925,7 @@
 }
 
 /* ==========================================================================
-   FOLHA A4 EDITORIAL FIXA — MODO PADRÃO
+   FOLHA A4 EDITORIAL — MODO PADRÃO (SEM CORTE / SEM OVERFLOW HIDDEN)
    ========================================================================== */
 .resume-paper {
   --cv-accent: #5b21b6;
@@ -764,17 +935,17 @@
   background: #ffffff;
   color: #0f172a;
   width: 210mm;
-  height: 297mm;
   min-height: 297mm;
+  height: auto;
   margin: 0 auto;
-  padding: 12mm 14mm 10.5mm;
+  padding: 11mm 13.5mm 9.5mm;
   border-radius: 6px;
   box-shadow: 0 20px 56px rgba(0, 0, 0, 0.5);
   font-family: var(--fonte-secundaria), 'Segoe UI', Arial, sans-serif;
   line-height: 1.44;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: visible;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
 }
@@ -789,6 +960,7 @@
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
+  padding-bottom: 5mm;
 }
 
 /* Espaçamentos entre blocos granulares por item */
@@ -800,7 +972,8 @@
   margin-top: 0.92rem;
 }
 
-.resume-block-header + .resume-block-section-start {
+.resume-block-header + .resume-block-section-start,
+.resume-section-header + .resume-doc-section > .resume-block-section-start:first-child {
   margin-top: 0;
 }
 
@@ -922,7 +1095,10 @@
 
 /* Seções editoriais */
 .resume-doc-section {
-  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
 }
 
 .resume-section-heading {
@@ -1178,10 +1354,249 @@
 }
 
 /* ==========================================================================
+   AUTO-ADAPTAÇÃO DINÂMICA (COMPORTA ATÉ 8 PROJETOS NA PÁGINA 1 SEM CORTES)
+   ========================================================================== */
+
+/* Tier 1 — Ajuste suave de ritmo vertical e respiro do grid de projetos */
+.resume-paper.is-autofit-1 {
+  padding: 10.5mm 13.5mm 9mm;
+  line-height: 1.38;
+}
+
+.resume-paper.is-autofit-1 .resume-doc-header {
+  gap: 0.44rem;
+  margin-bottom: 0.5rem;
+}
+
+.resume-paper.is-autofit-1 .resume-header-divider {
+  margin-bottom: 0.68rem;
+}
+
+.resume-paper.is-autofit-1 .resume-block-section-start {
+  margin-top: 0.72rem;
+}
+
+.resume-paper.is-autofit-1 .resume-block-exp-item {
+  margin-top: 0.52rem;
+}
+
+.resume-paper.is-autofit-1 .resume-block-edu-item,
+.resume-paper.is-autofit-1 .resume-block-proj-item {
+  margin-top: 0.36rem;
+}
+
+.resume-paper.is-autofit-1 .resume-section-heading {
+  margin-bottom: 0.38rem;
+}
+
+.resume-paper.is-autofit-1 .resume-bullets {
+  margin-top: 0.2rem;
+  gap: 0.14rem;
+  font-size: 0.745rem;
+  line-height: 1.4;
+}
+
+.resume-paper.is-autofit-1 .resume-skill-row {
+  padding: 0.19rem 0;
+}
+
+.resume-paper.is-autofit-1 .resume-projects-row.is-two-col {
+  gap: 1.15rem;
+}
+
+.resume-paper.is-autofit-1 .resume-projects-row.is-two-col .resume-project-desc {
+  font-size: 0.705rem;
+  line-height: 1.33;
+}
+
+/* Tier 2 — Ajuste intermediário equilibrado (até 8 projetos com folga do rodapé) */
+.resume-paper.is-autofit-2 {
+  padding: 9.8mm 13mm 8.5mm;
+  line-height: 1.34;
+}
+
+.resume-paper.is-autofit-2 .resume-doc-header {
+  gap: 0.38rem;
+  margin-bottom: 0.44rem;
+}
+
+.resume-paper.is-autofit-2 .resume-doc-name {
+  font-size: 1.46rem;
+}
+
+.resume-paper.is-autofit-2 .resume-doc-role {
+  font-size: 0.84rem;
+}
+
+.resume-paper.is-autofit-2 .resume-doc-contacts {
+  font-size: 0.7rem;
+  gap: 0.2rem 0.88rem;
+}
+
+.resume-paper.is-autofit-2 .resume-header-divider {
+  margin-bottom: 0.56rem;
+}
+
+.resume-paper.is-autofit-2 .resume-block-section-start {
+  margin-top: 0.58rem;
+}
+
+.resume-paper.is-autofit-2 .resume-block-exp-item {
+  margin-top: 0.4rem;
+}
+
+.resume-paper.is-autofit-2 .resume-block-edu-item,
+.resume-paper.is-autofit-2 .resume-block-proj-item {
+  margin-top: 0.28rem;
+}
+
+.resume-paper.is-autofit-2 .resume-section-heading {
+  font-size: 0.7rem;
+  margin-bottom: 0.32rem;
+}
+
+.resume-paper.is-autofit-2 .resume-entry h3,
+.resume-paper.is-autofit-2 .resume-project-item h3 {
+  font-size: 0.79rem;
+}
+
+.resume-paper.is-autofit-2 .resume-entry-company,
+.resume-paper.is-autofit-2 .resume-entry-org {
+  font-size: 0.74rem;
+}
+
+.resume-paper.is-autofit-2 .resume-bullets {
+  margin-top: 0.16rem;
+  gap: 0.1rem;
+  font-size: 0.725rem;
+  line-height: 1.35;
+}
+
+.resume-paper.is-autofit-2 .resume-skill-row {
+  padding: 0.16rem 0;
+  grid-template-columns: 142px 1fr;
+}
+
+.resume-paper.is-autofit-2 .resume-skill-cat,
+.resume-paper.is-autofit-2 .resume-skill-values {
+  font-size: 0.725rem;
+  line-height: 1.36;
+}
+
+.resume-paper.is-autofit-2 .resume-projects-row.is-two-col {
+  gap: 1.05rem;
+}
+
+.resume-paper.is-autofit-2 .resume-project-techs {
+  font-size: 0.675rem;
+}
+
+.resume-paper.is-autofit-2 .resume-projects-row.is-two-col .resume-project-desc {
+  font-size: 0.685rem;
+  line-height: 1.3;
+}
+
+/* Tier 3 — Alta eficiência espacial (8 projetos extensos + múltiplas linhas de skills) */
+.resume-paper.is-autofit-3 {
+  padding: 9mm 12.5mm 8mm;
+  line-height: 1.3;
+}
+
+.resume-paper.is-autofit-3 .resume-paper-content {
+  padding-bottom: 4.5mm;
+}
+
+.resume-paper.is-autofit-3 .resume-doc-header {
+  gap: 0.32rem;
+  margin-bottom: 0.38rem;
+}
+
+.resume-paper.is-autofit-3 .resume-doc-name {
+  font-size: 1.36rem;
+}
+
+.resume-paper.is-autofit-3 .resume-doc-role {
+  font-size: 0.8rem;
+}
+
+.resume-paper.is-autofit-3 .resume-doc-contacts {
+  font-size: 0.68rem;
+  gap: 0.16rem 0.78rem;
+}
+
+.resume-paper.is-autofit-3 .resume-header-divider {
+  margin-bottom: 0.48rem;
+}
+
+.resume-paper.is-autofit-3 .resume-block-section-start {
+  margin-top: 0.48rem;
+}
+
+.resume-paper.is-autofit-3 .resume-block-exp-item {
+  margin-top: 0.32rem;
+}
+
+.resume-paper.is-autofit-3 .resume-block-edu-item,
+.resume-paper.is-autofit-3 .resume-block-proj-item {
+  margin-top: 0.22rem;
+}
+
+.resume-paper.is-autofit-3 .resume-section-heading {
+  font-size: 0.67rem;
+  margin-bottom: 0.26rem;
+}
+
+.resume-paper.is-autofit-3 .resume-entry h3,
+.resume-paper.is-autofit-3 .resume-project-item h3 {
+  font-size: 0.755rem;
+}
+
+.resume-paper.is-autofit-3 .resume-entry-company,
+.resume-paper.is-autofit-3 .resume-entry-org {
+  font-size: 0.71rem;
+}
+
+.resume-paper.is-autofit-3 .resume-entry-date {
+  font-size: 0.68rem;
+}
+
+.resume-paper.is-autofit-3 .resume-bullets {
+  margin-top: 0.14rem;
+  gap: 0.08rem;
+  font-size: 0.7rem;
+  line-height: 1.31;
+}
+
+.resume-paper.is-autofit-3 .resume-skill-row {
+  padding: 0.13rem 0;
+  grid-template-columns: 136px 1fr;
+}
+
+.resume-paper.is-autofit-3 .resume-skill-cat,
+.resume-paper.is-autofit-3 .resume-skill-values {
+  font-size: 0.7rem;
+  line-height: 1.32;
+}
+
+.resume-paper.is-autofit-3 .resume-projects-row.is-two-col {
+  gap: 0.95rem;
+}
+
+.resume-paper.is-autofit-3 .resume-project-techs {
+  font-size: 0.65rem;
+}
+
+.resume-paper.is-autofit-3 .resume-project-desc,
+.resume-paper.is-autofit-3 .resume-projects-row.is-two-col .resume-project-desc {
+  font-size: 0.665rem;
+  line-height: 1.26;
+}
+
+/* ==========================================================================
    MODO COMPACTO (ESCOLHA DIRETA: ENXUGA ESPAÇAMENTO E TIPOGRAFIA NA FOLHA A4)
    ========================================================================== */
 .resume-paper.is-compact {
-  padding: 9.5mm 13mm 8mm;
+  padding: 9mm 13mm 8mm;
   line-height: 1.32;
 }
 
@@ -1547,9 +1962,14 @@
     font-size: 0.78rem !important;
   }
 
+  .resume-btn-secondary-action,
   .resume-btn-portfolio {
-    padding: 0.48rem 0.72rem;
-    font-size: 0.76rem;
+    padding: 0.48rem 0.68rem;
+    font-size: 0.75rem;
+  }
+
+  .resume-export-pair {
+    grid-template-columns: 1fr 1fr;
   }
 
   .resume-setting-row {
@@ -1565,12 +1985,12 @@
 }
 
 /* ==========================================================================
-   IMPRESSÃO / EXPORTAÇÃO PDF (@page NATIVO COM RODAPÉ EM TODA FOLHA)
+   IMPRESSÃO NATIVA (@page A4 COM PAGINAÇÃO INTELIGENTE SEM QUEBRAS NO MEIO)
    ========================================================================== */
 @media print {
   @page {
     size: A4 portrait;
-    margin: 12mm 14mm 16mm 14mm;
+    margin: 11mm 13mm 17mm 13mm;
 
     @top-left {
       content: "";
@@ -1591,7 +2011,7 @@
       color: #94a3b8;
       letter-spacing: 0.02em;
       border-top: 0.75pt solid #e2e8f0;
-      padding-top: 2.5mm;
+      padding-top: 2mm;
       margin-top: 4mm;
       margin-bottom: 5mm;
       vertical-align: top;
@@ -1600,7 +2020,7 @@
     @bottom-center {
       content: "";
       border-top: 0.75pt solid #e2e8f0;
-      padding-top: 2.5mm;
+      padding-top: 2mm;
       margin-top: 4mm;
       margin-bottom: 5mm;
       vertical-align: top;
@@ -1613,7 +2033,7 @@
       color: #94a3b8;
       letter-spacing: 0.02em;
       border-top: 0.75pt solid #e2e8f0;
-      padding-top: 2.5mm;
+      padding-top: 2mm;
       margin-top: 4mm;
       margin-bottom: 5mm;
       vertical-align: top;
@@ -1621,13 +2041,16 @@
   }
 
   html,
-  body {
+  body,
+  #root {
     background: #ffffff !important;
     color: #0f172a !important;
     padding: 0 !important;
     margin: 0 !important;
     overflow: visible !important;
     height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
   }
 
   .no-print,
@@ -1639,13 +2062,20 @@
     display: none !important;
   }
 
+  .resume-page-wrapper,
   .resume-modal-overlay {
     position: static !important;
     inset: auto !important;
     display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
     background: transparent !important;
     backdrop-filter: none !important;
     padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
     animation: none !important;
   }
 
@@ -1660,6 +2090,7 @@
     grid-template-columns: none !important;
     width: auto !important;
     height: auto !important;
+    min-height: 0 !important;
     max-width: none !important;
     max-height: none !important;
     border: none !important;
@@ -1674,12 +2105,16 @@
   }
 
   .resume-paper.resume-sheet,
-  .resume-paper.resume-sheet.is-compact {
+  .resume-paper.resume-sheet.is-compact,
+  .resume-paper.resume-sheet.is-autofit-1,
+  .resume-paper.resume-sheet.is-autofit-2,
+  .resume-paper.resume-sheet.is-autofit-3 {
     display: block !important;
     width: 100% !important;
     max-width: none !important;
     height: auto !important;
     min-height: 0 !important;
+    max-height: none !important;
     padding: 0 !important;
     margin: 0 !important;
     border-radius: 0 !important;
@@ -1689,13 +2124,22 @@
     -webkit-print-color-adjust: exact !important;
   }
 
-  .resume-sheet + .resume-sheet {
-    break-before: page;
-    page-break-before: always;
+  /* Cada folha inteligente inicia limpa no topo da página impressa sem cortar conteúdo */
+  .resume-paper.resume-sheet + .resume-paper.resume-sheet {
+    break-before: page !important;
+    page-break-before: always !important;
   }
 
-  .resume-paper-content {
+  .resume-paper-content,
+  .resume-doc-section {
     display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding-bottom: 0 !important;
+  }
+
+  .resume-block.is-sheet-first {
+    margin-top: 0 !important;
   }
 
   .resume-doc-contacts {
@@ -1713,11 +2157,11 @@
 
   .resume-bottom-pair-row {
     grid-template-columns: 1fr 1.12fr !important;
-    break-inside: avoid;
-    page-break-inside: avoid;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 
-  /* Quebra controlada apenas por item individual (nunca na seção inteira) + títulos presos ao 1º item */
+  /* Proteção contra quebra de conteúdo: títulos presos ao 1º item, cards e seções curtas intactas */
   p,
   li {
     orphans: 3;
@@ -1725,18 +2169,21 @@
   }
 
   .resume-section-heading {
-    break-after: avoid;
-    page-break-after: avoid;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
   }
 
+  .resume-doc-section.is-keep-together,
+  .resume-flow-section-start,
   .resume-block,
   .resume-doc-header,
   .resume-entry,
+  .resume-projects-row,
   .resume-project-item,
   .resume-skill-row,
   .resume-course-single-item,
   .resume-additional-list li {
-    break-inside: avoid;
-    page-break-inside: avoid;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 }

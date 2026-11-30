@@ -5,10 +5,14 @@ import {
     CopyIcon,
     MailIcon,
     MapPinIcon,
+    RefreshIcon,
     SendIcon,
     SocialIcon,
 } from '../components/ui/Icons';
-import { profileData, socialLinks } from '../data';
+import { usePortfolioData } from '../context/PortfolioDataContext';
+
+const DEFAULT_API_CONTACT_URL = 'https://api.eusaulosilva.com.br/api/enviar-email';
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const INITIAL_FORM = {
     nome: '',
@@ -17,15 +21,39 @@ const INITIAL_FORM = {
     mensagem: '',
 };
 
+function resolveContactEndpoint(configuredUrl) {
+    return (configuredUrl || DEFAULT_API_CONTACT_URL).trim() || DEFAULT_API_CONTACT_URL;
+}
+
+function buildMailtoFallback(targetEmail, payload) {
+    const subject = payload.assunto || 'Contato via Portfólio';
+    const bodyLines = [
+        payload.nome ? `Nome: ${payload.nome}` : '',
+        payload.email ? `E-mail: ${payload.email}` : '',
+        '',
+        payload.mensagem || '',
+    ].filter((line, idx) => idx === 2 || Boolean(line));
+
+    const params = new URLSearchParams({
+        subject,
+        body: bodyLines.join('\n'),
+    });
+    return `mailto:${targetEmail}?${params.toString().replace(/\+/g, '%20')}`;
+}
+
 export default function Contact() {
+    const { content } = usePortfolioData();
+    const profileData = content.profile;
+    const socialLinks = content.socialLinks;
     const [formData, setFormData] = useState(INITIAL_FORM);
     const [loading, setLoading] = useState(false);
-    const [status, setStatus] = useState({ message: '', type: '' });
+    const [status, setStatus] = useState({ message: '', type: '', showFallback: false });
     const [copied, setCopied] = useState(false);
 
     const statusTimerRef = useRef(null);
     const copyTimerRef = useRef(null);
 
+    const targetEmail = profileData.email || 'contato@eusaulosilva.com.br';
     const directSocials = socialLinks.filter(
         (item) => item.id === 'linkedin' || item.id === 'github'
     );
@@ -42,20 +70,20 @@ export default function Contact() {
         setFormData((prev) => ({ ...prev, [id]: value }));
     };
 
-    const scheduleStatusClear = () => {
+    const scheduleStatusClear = (delayMs = 15000) => {
         if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
         statusTimerRef.current = setTimeout(() => {
-            setStatus({ message: '', type: '' });
-        }, 15000);
+            setStatus({ message: '', type: '', showFallback: false });
+        }, delayMs);
     };
 
     const handleCopyEmail = async () => {
         try {
             if (navigator.clipboard?.writeText) {
-                await navigator.clipboard.writeText(profileData.email);
+                await navigator.clipboard.writeText(targetEmail);
             } else {
                 const tempInput = document.createElement('input');
-                tempInput.value = profileData.email;
+                tempInput.value = targetEmail;
                 document.body.appendChild(tempInput);
                 tempInput.select();
                 document.execCommand('copy');
@@ -69,9 +97,7 @@ export default function Contact() {
         }
     };
 
-    const handleEmailSend = async (e) => {
-        e.preventDefault();
-
+    const submitContactMessage = async () => {
         const trimmedPayload = {
             nome: formData.nome.trim(),
             email: formData.email.trim(),
@@ -88,62 +114,103 @@ export default function Contact() {
             setStatus({
                 message: 'Por favor, preencha todos os campos antes de enviar.',
                 type: 'error',
+                showFallback: false,
+            });
+            scheduleStatusClear();
+            return;
+        }
+
+        if (!EMAIL_PATTERN.test(trimmedPayload.email)) {
+            setStatus({
+                message: 'Informe um endereço de e-mail válido para que eu possa responder.',
+                type: 'error',
+                showFallback: false,
             });
             scheduleStatusClear();
             return;
         }
 
         setLoading(true);
-        setStatus({ message: '', type: '' });
+        setStatus({ message: '', type: '', showFallback: false });
         if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
 
+        const endpoint = resolveContactEndpoint(profileData.apiContactUrl);
         const controller = new AbortController();
-        const requestTimeout = setTimeout(() => controller.abort(), 15000);
+        const requestTimeout = setTimeout(() => controller.abort(), 25000);
 
         try {
-            const response = await fetch(profileData.apiContactUrl, {
+            const response = await fetch(endpoint, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                },
                 body: JSON.stringify(trimmedPayload),
                 signal: controller.signal,
             });
 
-            let result = {};
+            let result = null;
             try {
                 result = await response.json();
             } catch {
-                result = {};
+                result = null;
             }
 
-            if (response.ok) {
+            const hasValidJson = Boolean(result && typeof result === 'object');
+            const apiMessage = hasValidJson ? result.message || result.error || '' : '';
+            const isConfirmedSuccess =
+                response.ok &&
+                hasValidJson &&
+                (result.success === true || Boolean(result.message));
+
+            if (isConfirmedSuccess) {
                 setStatus({
                     message:
-                        result.message || 'Mensagem enviada com sucesso! Retornarei em breve.',
+                        apiMessage || 'Mensagem enviada com sucesso! Retornarei em breve.',
                     type: 'success',
+                    showFallback: false,
                 });
                 setFormData(INITIAL_FORM);
+                scheduleStatusClear(12000);
             } else {
+                const isServerFailure = !hasValidJson || response.status >= 500;
                 setStatus({
                     message:
-                        result.message ||
-                        'Ops! Não foi possível enviar sua mensagem. Tente novamente.',
+                        apiMessage ||
+                        'Não foi possível confirmar o envio da mensagem. Tente novamente ou envie pelo seu app de e-mail.',
                     type: 'error',
+                    showFallback: isServerFailure,
                 });
+                scheduleStatusClear(25000);
             }
         } catch (err) {
             const isTimeout = err?.name === 'AbortError';
             setStatus({
                 message: isTimeout
-                    ? `Tempo de resposta excedido. Se preferir, envie diretamente para ${profileData.email}`
-                    : `Erro de conexão. Se preferir, envie diretamente para ${profileData.email}`,
+                    ? 'O servidor de e-mail demorou para responder. Você pode tentar novamente ou enviar direto pelo seu app de e-mail.'
+                    : 'Não foi possível conectar ao servidor de e-mail. Você pode tentar novamente ou enviar direto pelo seu app de e-mail.',
                 type: 'error',
+                showFallback: true,
             });
+            scheduleStatusClear(30000);
         } finally {
             clearTimeout(requestTimeout);
             setLoading(false);
-            scheduleStatusClear();
         }
     };
+
+    const handleEmailSend = (e) => {
+        e.preventDefault();
+        if (loading) return;
+        submitContactMessage();
+    };
+
+    const mailtoFallbackHref = buildMailtoFallback(targetEmail, {
+        nome: formData.nome.trim(),
+        email: formData.email.trim(),
+        assunto: formData.assunto.trim(),
+        mensagem: formData.mensagem.trim(),
+    });
 
     return (
         <section id="contato" className="container-fluid">
@@ -176,10 +243,10 @@ export default function Contact() {
                                             <div className="info-direto">
                                                 <p className="label-direto">E-mail direto</p>
                                                 <a
-                                                    href={`mailto:${profileData.email}`}
+                                                    href={`mailto:${targetEmail}`}
                                                     className="link-direto"
                                                 >
-                                                    {profileData.email}
+                                                    {targetEmail}
                                                 </a>
                                             </div>
                                         </div>
@@ -243,6 +310,7 @@ export default function Contact() {
                                             autoComplete="name"
                                             required
                                             maxLength={120}
+                                            disabled={loading}
                                             value={formData.nome}
                                             onChange={handleInputChange}
                                             placeholder="Seu nome"
@@ -257,6 +325,7 @@ export default function Contact() {
                                             autoComplete="email"
                                             required
                                             maxLength={160}
+                                            disabled={loading}
                                             value={formData.email}
                                             onChange={handleInputChange}
                                             placeholder="exemplo@email.com"
@@ -272,6 +341,7 @@ export default function Contact() {
                                         name="assunto"
                                         required
                                         maxLength={160}
+                                        disabled={loading}
                                         value={formData.assunto}
                                         onChange={handleInputChange}
                                         placeholder="No que posso ajudar?"
@@ -279,22 +349,33 @@ export default function Contact() {
                                 </div>
 
                                 <div className="form-field">
-                                    <label htmlFor="mensagem">Mensagem</label>
+                                    <div className="form-field-head">
+                                        <label htmlFor="mensagem">Mensagem</label>
+                                        <span className="form-char-count">
+                                            {formData.mensagem.length}/2000
+                                        </span>
+                                    </div>
                                     <textarea
                                         id="mensagem"
                                         name="mensagem"
                                         rows="5"
                                         required
                                         maxLength={2000}
+                                        disabled={loading}
                                         value={formData.mensagem}
                                         onChange={handleInputChange}
                                         placeholder="Escreva sua mensagem aqui..."
                                     />
                                 </div>
 
-                                <button type="submit" className="btn-enviar" disabled={loading}>
+                                <button
+                                    type="submit"
+                                    className="btn-enviar"
+                                    disabled={loading}
+                                    aria-busy={loading}
+                                >
                                     <SendIcon size={16} className="btn-enviar-icone" />
-                                    <span>{loading ? 'Enviando...' : 'Enviar Mensagem'}</span>
+                                    <span>{loading ? 'Enviando mensagem...' : 'Enviar Mensagem'}</span>
                                 </button>
 
                                 {status.message && (
@@ -303,7 +384,27 @@ export default function Contact() {
                                         role="status"
                                         aria-live="polite"
                                     >
-                                        {status.message}
+                                        <p>{status.message}</p>
+                                        {status.showFallback && (
+                                            <div className="status-fallback-actions">
+                                                <button
+                                                    type="button"
+                                                    className="status-fallback-btn"
+                                                    onClick={submitContactMessage}
+                                                    disabled={loading}
+                                                >
+                                                    <RefreshIcon size={13} />
+                                                    <span>Tentar novamente</span>
+                                                </button>
+                                                <a
+                                                    href={mailtoFallbackHref}
+                                                    className="status-fallback-btn is-primary"
+                                                >
+                                                    <MailIcon size={13} />
+                                                    <span>Enviar pelo app de e-mail</span>
+                                                </a>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                             </form>

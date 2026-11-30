@@ -2,6 +2,11 @@
   RewriteEngine On
   RewriteBase /
 
+  # Força HTTPS e domínio canônico sem www (garante compatibilidade de CORS com api.eusaulosilva.com.br)
+  RewriteCond %{HTTPS} !=on [OR]
+  RewriteCond %{HTTP_HOST} ^www\.eusaulosilva\.com\.br$ [NC]
+  RewriteRule ^ https://eusaulosilva.com.br%{REQUEST_URI} [R=301,L]
+
   # Não reescreve arquivos ou diretórios reais (assets, imagens, sitemap, robots)
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d

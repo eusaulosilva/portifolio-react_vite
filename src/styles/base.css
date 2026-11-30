@@ -9,12 +9,12 @@
   --cor-terciaria-clara: #c084fc;
   --cor-quartenaria: #6e01b8;
   --cor-hover: rgba(147, 34, 253, 0.16);
-  --cor-texto-corpo: #a6a6b3;
-  --cor-borda-vidro: rgba(255, 255, 255, 0.085);
-  --cor-borda-hover: rgba(192, 132, 252, 0.42);
-  --cor-bg-vidro: rgba(255, 255, 255, 0.03);
-  --cor-bg-vidro-elevado: rgba(255, 255, 255, 0.05);
-  --sombra-card: 0 12px 32px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --cor-texto-corpo: #b8b8c7;
+  --cor-borda-vidro: rgba(255, 255, 255, 0.1);
+  --cor-borda-hover: rgba(192, 132, 252, 0.45);
+  --cor-bg-vidro: rgba(255, 255, 255, 0.045);
+  --cor-bg-vidro-elevado: rgba(255, 255, 255, 0.075);
+  --sombra-card: 0 12px 32px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   --sombra-glow: 0 10px 30px rgba(147, 34, 253, 0.28);
   --fonte-primaria: 'Krona One', sans-serif;
   --fonte-secundaria: 'Montserrat', sans-serif;
@@ -68,6 +68,10 @@ body {
   padding-top: var(--navbar-height);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+body.is-standalone-page {
+  padding-top: 0;
 }
 
 section[id] {
@@ -291,7 +295,7 @@ textarea:focus-visible {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.018) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.072) 0%, rgba(255, 255, 255, 0.036) 100%);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border: 1px solid var(--cor-borda-vidro);

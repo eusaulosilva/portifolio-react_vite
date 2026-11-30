@@ -7,14 +7,14 @@ import {
     DocumentIcon,
     GraduationCapIcon,
 } from '../components/ui/Icons';
-import {
-    additionalInfoData,
-    coursesData,
-    educationData,
-    experienceData,
-} from '../data';
+import { usePortfolioData } from '../context/PortfolioDataContext';
 
 export default function Resume({ onOpenResume }) {
+    const { content } = usePortfolioData();
+    const educationData = content.education;
+    const coursesData = content.courses;
+    const experienceData = content.experiences;
+    const additionalInfoData = content.additionalInfo;
     return (
         <section id="curriculo" className="container-fluid">
             <div className="curriculo-section">
@@ -60,6 +60,20 @@ export default function Resume({ onOpenResume }) {
                                     {coursesData.map((curso) => (
                                         <li key={curso.id}>
                                             <strong>{curso.title}:</strong> {curso.meta}
+                                            {curso.statusType === 'concluido' &&
+                                                curso.certificateUrl && (
+                                                    <>
+                                                        {' '}
+                                                        <a
+                                                            href={curso.certificateUrl}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="course-cert-link"
+                                                        >
+                                                            Certificado ↗
+                                                        </a>
+                                                    </>
+                                                )}
                                         </li>
                                     ))}
                                 </ul>

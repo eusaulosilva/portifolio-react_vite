@@ -1,3 +1,4 @@
+import { useMediaSrc } from '../../hooks/useMediaSrc';
 import { scrollToSection } from '../../utils/scroll';
 import { ExternalLinkIcon, GitHubIcon, MailIcon } from './Icons';
 
@@ -12,6 +13,8 @@ export default function ProjectCard({
     recursiveDemo,
     onRecursiveDemo,
 }) {
+    const { src: resolvedImg, loading: imgLoading } = useMediaSrc(img);
+
     const handleRecursiveClick = (event) => {
         event.preventDefault();
         onRecursiveDemo?.();
@@ -20,13 +23,22 @@ export default function ProjectCard({
     return (
         <article className="card project-card">
             <div className="project-card-media">
-                <img
-                    src={img}
-                    className="card-img-top"
-                    alt={`Preview do projeto ${title}`}
-                    loading="lazy"
-                    decoding="async"
-                />
+                {resolvedImg ? (
+                    <img
+                        src={resolvedImg}
+                        className="card-img-top"
+                        alt={`Preview do projeto ${title}`}
+                        loading="lazy"
+                        decoding="async"
+                    />
+                ) : (
+                    <div
+                        className={`project-card-placeholder ${imgLoading ? 'is-loading' : ''}`}
+                        aria-hidden="true"
+                    >
+                        {!imgLoading && <span>{title.slice(0, 2).toUpperCase()}</span>}
+                    </div>
+                )}
                 {category && <span className="project-category-badge">{category}</span>}
             </div>
 
